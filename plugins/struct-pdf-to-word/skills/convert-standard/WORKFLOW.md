@@ -272,7 +272,7 @@ Run the full set of checks:
 | Check | Command | Passes when |
 |---|---|---|
 | Wording, numbers | `venv/bin/python qa/textdiff.py out_f.docx` | The script filters noise itself. **Open the PDF and look at every `REVIEW` line by hand**, and write the conclusion in `HANDOFF.md`. Never skip one because it "looks like noise". Real noise is usually text inside figures, or a "Bảng … (kết thúc)" line |
-| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0` |
+| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`) |
 | Structure | `venv/bin/python qa/structure.py out_f.docx` | `differences 0` |
 | Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
 | Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |
@@ -374,7 +374,7 @@ A | 0,15 | 198,12 | 1/8 | 0,80 | 1/9
 | `glue_split` | Glued words specific to this standard | `{"giátrị": "giá trị"}` |
 | `table_fix` | Fixes for misread table cells | |
 | `merge_figs` | Figures to merge from several pieces: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}` | |
-| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}}` | Tables 4, F.10 |
+| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it) | Tables 4, F.10 |
 
 To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` at the top of `scripts/build.py`.
 

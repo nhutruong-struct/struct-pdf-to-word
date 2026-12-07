@@ -6,7 +6,7 @@ Every line is CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED <detail>; the last l
 MANUAL items do not fail the gate but must be checked by eye and reported.
 ACCEPTED = an exception listed with its reason in standard.json "gate_accept" (checked by eye before).
 """
-import json, os, re, subprocess, sys
+import ast, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -117,7 +117,22 @@ def gate_text():
         return
     rc, out = run("qa/spacing.py", "out_f.docx")
     m = re.search(r"glued: (\d+)", out)
-    check("spacing", "PASS" if m and m.group(1) == "0" else "FAIL", (m.group(0) if m else out.strip()[-300:]))
+    if not m:
+        check("spacing", "FAIL", out.strip()[-300:])
+    else:
+        accept = CFG.get("gate_accept", {}).get("spacing", {})
+        bad = []
+        for l in out.splitlines():
+            t = re.match(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s+= """, l)
+            if not t:
+                continue
+            tok = ast.literal_eval(t.group(1))
+            if tok in accept:
+                check(f"spacing {tok}", "ACCEPTED", accept[tok])
+            else:
+                bad.append(l)
+        check("spacing", "PASS" if not bad else "FAIL",
+              f"glued: {len(bad)}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
     rc, out = run("qa/textdiff.py", "out_f.docx")
     n = len([l for l in out.splitlines() if l.startswith("REVIEW")])
     m = re.search(r"groups .*", out)

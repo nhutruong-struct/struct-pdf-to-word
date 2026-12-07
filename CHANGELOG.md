@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.0.1 – 2026-12-07
+
+- `qa/spacing.py` no longer reports a symbol and its subscript or superscript as glued words (`L_y` read as "Ly", `s_w/h_0`, `h_0/2`), in Word equations and in text runs with a subscript or superscript. A letter right after a script is still reported, since it may be a lost space.
+- `qa/spacing.py` no longer reports a hyphen at a source line break (`4301-` / `1:1986`).
+- `qa/gate.py` accepts spacing exceptions checked by eye: `gate_accept` → `spacing` → `{"<glued token>": "reason"}`, shown as `ACCEPTED`.
+
 ## 2.0.0 – 2026-12-07
 
 First public release, as `struct-pdf-to-word`.
