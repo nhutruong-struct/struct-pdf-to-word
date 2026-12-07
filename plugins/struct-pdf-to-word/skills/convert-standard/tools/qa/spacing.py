@@ -59,7 +59,7 @@ for i, p in enumerate(src):
     if i + 1 < FIRST_PAGE:
         continue
     for w in p.get_text("words"):
-        if w[3] < CFG["header_y"] or w[1] > CFG["footer_y"]:   # header / footer
+        if stdcfg.in_header_footer(CFG, p, w[:4], w[4], i + 1):   # header / footer
             continue
         words.append((nfc(w[4]), (i, w[5], w[6])))
 have = {t for t, _ in words}

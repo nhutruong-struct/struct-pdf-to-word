@@ -1,7 +1,11 @@
 """Equation comparison sheets: each ex/eqs.txt equation cropped from src.pdf (top) above the
 same equation cropped from the built PDF (bottom), five per image, written to qa/eq00.png, ...
 
-usage: eqsheet.py out.pdf
+usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq]
+
+- --pages keeps only the equations on source (PDF) pages A to B (all are still located, so the
+  output crops do not change); --prefix sets the image names (qa/eq<K>_00.png for a parallel
+  reviewer of part K), so two runs never overwrite each other's images.
 
 - eqs.txt lines are `key | (number) | LaTeX`; blank lines and lines starting with `#` are
   skipped, and only the first two `|` split a line, so the LaTeX may contain `|`.
@@ -159,8 +163,19 @@ def locate(out, items):
 
 
 def main():
+    args = sys.argv[1:]
+    prefix, pages = "qa/eq", None
+    if "--prefix" in args:
+        i = args.index("--prefix")
+        prefix = args[i + 1]
+        del args[i:i + 2]
+    if "--pages" in args:
+        i = args.index("--pages")
+        a, b = (int(x) for x in args[i + 1].split("-"))
+        pages = (a, b)
+        del args[i:i + 2]
     src = fitz.open(S + "src.pdf")
-    out = fitz.open(os.path.join(S, sys.argv[1]))
+    out = fitz.open(os.path.join(S, args[0]))
     rects = json.load(open(S + "ex/rects.json"))
     eqs = load_eqs(S + "ex/eqs.txt")
     items = display_items(eqs)
@@ -173,11 +188,14 @@ def main():
     pairs, no_rect, not_found = [], [], []
     for k, (name, num, tex) in enumerate(eqs):
         a = b = None
+        pno = None
         if name in rects:
             pno, *r = rects[name]
             a = src[pno - 1].get_pixmap(dpi=130, clip=fitz.Rect(r) + (-2, -4, 2, 4))
         else:
             no_rect.append(name)
+        if pages and pno is not None and not pages[0] <= pno <= pages[1]:
+            continue
         if found[k]:
             b = out[found[k][0]].get_pixmap(dpi=130, clip=found[k][1])
         else:
@@ -201,7 +219,7 @@ def main():
                     o.set_rect(fitz.IRect(0, y + 4, 200, y + 16), (255, 0, 0))
                     y += 20
             y += 26
-        o.save(S + f"qa/eq{g // per:02d}.png")
+        o.save(os.path.join(S, f"{prefix}{g // per:02d}.png"))
     print(len(pairs))
     if no_rect:
         print("no rect in rects.json:", ", ".join(no_rect))

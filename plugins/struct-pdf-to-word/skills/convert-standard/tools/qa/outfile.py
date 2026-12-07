@@ -5,6 +5,9 @@ to qa/out/<name>.txt when it ends; the screen shows only the summary lines (coun
 LIMIT problem lines, followed by where the rest is.  With --all on the command line (removed from
 sys.argv here) the screen shows everything, as before; qa/gate.py runs the checks that way and
 parses the full output.  Read the file with grep or a line range, not whole.
+
+With QA_OUT_SUFFIX set (for example QA_OUT_SUFFIX=part2 for a parallel reviewer of part 2), the
+files are qa/out/<name>.<suffix>.txt, so two runs at the same time never overwrite each other.
 """
 import atexit
 import io
@@ -13,6 +16,12 @@ import sys
 
 QA = os.path.dirname(os.path.abspath(__file__))
 LIMIT = 20
+
+
+def out_name(name):
+    """File stem in qa/out for a check or gate output, with QA_OUT_SUFFIX if it is set."""
+    suffix = os.environ.get("QA_OUT_SUFFIX", "").strip()
+    return f"{name}.{suffix}" if suffix else name
 
 
 def capture(name, problem, summary):
@@ -27,7 +36,7 @@ def capture(name, problem, summary):
     def done():
         sys.stdout = real
         text = buf.getvalue()
-        path = os.path.join(QA, "out", name + ".txt")
+        path = os.path.join(QA, "out", out_name(name) + ".txt")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)

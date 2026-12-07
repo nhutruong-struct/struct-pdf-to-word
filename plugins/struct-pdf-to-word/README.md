@@ -9,5 +9,11 @@ Skills:
 
 Requirements: macOS with Microsoft Word, Python 3.9+.
 
+Install in Claude Code:
+
+```
+/plugin install struct-pdf-to-word --marketplace nhutruong-struct/struct-pdf-to-word
+```
+
 Installation, usage and contribution guide: <https://github.com/nhutruong-struct/struct-pdf-to-word>.
 Workflow: [`skills/convert-standard/WORKFLOW.md`](skills/convert-standard/WORKFLOW.md) (common rules), with one file per phase in `skills/convert-standard/phases/` and the syntax, settings and lessons in `skills/convert-standard/reference/`.

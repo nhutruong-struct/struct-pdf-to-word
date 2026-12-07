@@ -5,8 +5,9 @@ usage: reviewsheet.py out.pdf [ITEMS] [--ids r1a2b3c,r4d5e6f] [--pages A-B] [--p
                               [--dpi 100] [--prefix qa/rv]
 
 - out.pdf is the built PDF (relative to the work folder or absolute); the source is always
-  src.pdf.  ITEMS is a text file of places (default qa/out/textdiff.txt, `-` for stdin); other
-  lines are ignored, so a whole textdiff output can be passed.  Two kinds of line are read:
+  src.pdf.  ITEMS is a text file of places (default qa/out/textdiff.txt, or
+  textdiff.<suffix>.txt with QA_OUT_SUFFIX set; `-` for stdin); other lines are ignored, so
+  a whole textdiff output can be passed.  Two kinds of line are read:
   `REVIEW p<page> ...<ctx> | SRC: <src> | OUT: <out> [r1a2b3c]`, labelled with its id, and
   `p<page> | <source text> [| <output text>] [# <label>]`, labelled with the text after `#`
   (else `p<page>-<n>`).  --ids keeps only REVIEW items with those ids, --pages only items whose
@@ -16,9 +17,10 @@ usage: reviewsheet.py out.pdf [ITEMS] [--ids r1a2b3c,r4d5e6f] [--pages A-B] [--p
   target (2 votes minimum, 1 for a single token).  The source is searched on the item's page and
   its neighbours, the output on every page, preferring pages near where the source page maps
   to (the median page offset of the last confident matches).
-- Pages printed in landscape (rotated) may be cropped in the wrong place: open them with
-  scripts/zoom.py.  At the default 100 dpi an image is about 1500 px wide, which a model reads
-  without downscaling.
+- The source's running header and page number are dropped, on landscape pages too (by their
+  text near the page edge, see stdcfg.in_header_footer), so a place is never matched to them.
+- At the default 100 dpi an image is about 1500 px wide, which a model reads without
+  downscaling.
 - A place not found on a side gets a red strip instead of its crop; both are listed at the end.
   Each image is printed with its labels, then the places not found, then
   `places: <n>, images: <m>`.
@@ -37,6 +39,8 @@ import fitz
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(S, "scripts"))
 import stdcfg
+sys.path.insert(0, os.path.join(S, "qa"))
+from outfile import out_name
 
 CFG = stdcfg.load()
 
@@ -98,10 +102,9 @@ def page_tokens(doc, pno, drop_header=False):
     key = (id(doc), pno, drop_header)
     if key not in _WORDS:
         page = doc[pno]
-        portrait = page.rect.width < page.rect.height
         words = []
         for x0, y0, x1, y1, word, *_rest in page.get_text("words"):
-            if drop_header and portrait and (y1 < CFG["header_y"] or y0 > CFG["footer_y"]):
+            if drop_header and stdcfg.in_header_footer(CFG, page, (x0, y0, x1, y1), word, pno + 1):
                 continue
             r = fitz.Rect(x0, y0, x1, y1)
             for tok in toks(word):
@@ -236,9 +239,10 @@ def main():
         return path if os.path.isabs(path) else os.path.join(S, path)
 
     if args.items is None:
-        path = os.path.join(S, "qa/out/textdiff.txt")
+        rel = f"qa/out/{out_name('textdiff')}.txt"   # QA_OUT_SUFFIX picks a parallel reviewer's file
+        path = os.path.join(S, rel)
         if not os.path.exists(path):
-            sys.exit("no qa/out/textdiff.txt: run qa/textdiff.py out_f.docx first, or pass a file of places")
+            sys.exit(f"no {rel}: run qa/textdiff.py out_f.docx first, or pass a file of places")
         lines = open(path, encoding="utf-8").readlines()
     elif args.items == "-":
         lines = sys.stdin.readlines()
