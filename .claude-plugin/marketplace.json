@@ -5,16 +5,24 @@
     "url": "https://github.com/nhutruong-struct"
   },
   "metadata": {
-    "description": "Agent plugins that turn PDFs into clean, standard Word documents while keeping the content verbatim."
+    "description": "Plugins by nhutruong-struct that turn PDF technical standards into clean, standard Word documents, keeping every word, symbol and number verbatim."
   },
   "plugins": [
     {
       "name": "struct-pdf-to-word",
+      "displayName": "Struct PDF to Word",
       "source": "./plugins/struct-pdf-to-word",
-      "description": "Turn a PDF into a clean, standard Word document with real equations and tables, kept verbatim, with automatic checks and an independent review.",
+      "description": "Convert technical standards (TCVN, TCXDVN, QCVN…) from PDF to Word verbatim, with real equations and tables, automatic checks and an independent review.",
       "version": "2.6.3",
+      "author": {
+        "name": "nhutruong-struct",
+        "url": "https://github.com/nhutruong-struct"
+      },
       "category": "productivity",
-      "homepage": "https://github.com/nhutruong-struct/struct-pdf-to-word"
+      "homepage": "https://github.com/nhutruong-struct/struct-pdf-to-word",
+      "repository": "https://github.com/nhutruong-struct/struct-pdf-to-word",
+      "license": "MIT",
+      "keywords": ["pdf", "docx", "word", "standard", "tcvn", "tcxdvn", "qcvn", "vietnamese", "equations", "tables", "verbatim"]
     }
   ]
 }
