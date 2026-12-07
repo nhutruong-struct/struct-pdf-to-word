@@ -39,7 +39,7 @@ First public release as `struct-pdf-to-word`, with Claude Code and Codex marketp
 - Equations from images to LaTeX (vision model), compared against the page image the same way as phase 2.
 - Tables from images to `@GRID`, compared cell by cell.
 - Low-confidence words and cells become `REVIEW` lines, so phase 4b and the independent review still check everything that is not certain.
-- The same build, gates and review as the text-layer pipeline. The design is in [CONTRIBUTING.md → Adding a new pipeline](CONTRIBUTING.md#adding-a-new-pipeline).
+- The same build, gates and review as the text-layer pipeline. The design is in [docs/development.md → Adding a new pipeline](docs/development.md#adding-a-new-pipeline).
 
 ## Later: more layouts, documents and languages
 

@@ -126,4 +126,6 @@ Every turn of a session re-reads its whole context, so what enters the context i
 | `reference/standard-json.md` | `standard.json` keys, `gate_accept` | phases 0, 1, 3, 4 |
 | `reference/lessons.md` | Lessons from TCVN 2737 and TCVN 5574 | the phase files point to the relevant ones |
 | `reference/running.md` | Machine setup, work folder and library layout, the Coordinator | the user, the Coordinator |
+| `reference/outputs.md` | Work folder layout, `REVIEW_REPORT.md` parts, library filing | the user, phase 6 |
+| `reference/troubleshooting.md` | Word access prompts, stopped runs, `setup.sh` warnings, old work folders | the user, the Coordinator |
 | `reference/feedback.md` | Feeding lessons back into the plugin after a conversion | the Coordinator, phase 6 |
