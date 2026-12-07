@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.1 – 2026-12-07
+
+- `qa/textdiff.py` no longer drops every source line that lies in an equation's rectangle. Rectangles of display equations often take in the "trong đó / where …" lines and inline-symbol sentences around them, which `src.txt` keeps as text; those lines (three words or more outside the math fonts) are now compared. Only lines in figure rectangles (`@FIG`, `{img …}`) are dropped. On TCVN 5574:2018 the REVIEW lines fell from 405 to 356, and a word deleted from such a sentence is now shown as exactly that word instead of being hidden in a whole-line REVIEW.
+- `qa/textdiff.py` reads tabs and line breaks in the docx as spaces, so `SYM $M$<tab>Mô men` no longer reads "mmô".
+
 ## 2.2.0 – 2026-12-07
 
 - `qa/spacing.py` adds spacing rules on the docx text outside math, for spaces lost where the source text layer is split around symbols and so cannot be compared: `[relation]` a relation sign (`= ≠ ≈ ≤ ≥ < >`) without a space on each side, `[paren]` a letter or digit before "(" or a letter after ")", `[symbol]` a symbol or prime glued to a word ("S′đến"), `[dash]` a "−" or "–" glued to the next word ("−theo"). Subtraction inside math ("h−a", "1−ω") is never reported. Rule lines use the same `'token' = …` format, so `gate.py` counts them and `gate_accept` → `spacing` accepts them; the existing glued-word check is unchanged.

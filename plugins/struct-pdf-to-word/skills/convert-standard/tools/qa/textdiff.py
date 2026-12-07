@@ -1,4 +1,11 @@
-"""Token-level diff: source PDF prose (minus equations, figures, tables, headers) vs output docx prose."""
+"""Token-level diff: source PDF prose (minus equations, figures, tables, headers) vs output docx prose.
+
+A source line inside a rectangle of ex/rects.json is dropped when the rectangle is a figure
+(`@FIG key` or `{img key …}` in src.txt: text in a figure is part of the image).  Inside any
+other rectangle (equations, regions retyped as text) it is still compared when it reads as prose
+(PROSE_MIN words of two letters or more, outside the math fonts): equation rectangles often take
+in the "trong đó / where …" lines around them, which src.txt keeps as text.
+"""
 import os
 import fitz, json, re, sys, difflib, unicodedata
 import docx
@@ -12,14 +19,24 @@ R = json.load(open(S + 'ex/rects.json'))
 src = fitz.open(S + 'src.pdf')
 TOK = re.compile(r"\d+(?:,\d+)*|[A-Za-zÀ-ỹđĐ]+")
 
+PROSE_MIN = 3
+
+
+def prose(text):
+    """Enough words of two letters or more for a line to be text, not a formula."""
+    return len(re.findall(r"[A-Za-zÀ-ỹđĐ]{2,}", re.sub("[\u0370-\u03ff]", " ", text))) >= PROSE_MIN
+
+
 def toks(t):
     t = unicodedata.normalize('NFC', t)
     return [w.lower() for w in TOK.findall(t) if not (len(w) == 1 and w.isalpha()) and not re.search("[\u0370-\u03ff]", w)]
 
 # ---- source
-excl = {}
+SRC_TXT = open(S + 'ex/src.txt', encoding='utf-8').read()
+FIG_KEYS = set(re.findall(r"^@FIG (\S+)", SRC_TXT, re.M)) | set(re.findall(r"\{img (\S+)", SRC_TXT))
+excl, eq_rects = {}, {}
 for name, (pno, x0, y0, x1, y1) in R.items():
-    excl.setdefault(pno, []).append(fitz.Rect(x0, y0, x1, y1))
+    (excl if name in FIG_KEYS else eq_rects).setdefault(pno, []).append(fitz.Rect(x0, y0, x1, y1))
 stoks, sloc = [], []
 for i, p in enumerate(src):
     pno = i + 1
@@ -36,10 +53,13 @@ for i, p in enumerate(src):
             bb = fitz.Rect(l['bbox'])
             if bb.y1 < CFG["header_y"] or bb.y0 > CFG["footer_y"]:   # header / footer
                 continue
-            if any(r.intersects(bb) and (r & bb).get_area() > 0.5 * bb.get_area() for r in rects):
+            inside = lambda rs: any(r.intersects(bb) and (r & bb).get_area() > 0.5 * bb.get_area() for r in rs)
+            if inside(rects):
                 continue
             # drop math-font spans (Symbol / MT Extra / Cambria Math)
             s = ''.join(sp['text'] for sp in l['spans'] if not re.search('Symbol|MT Extra|Math', sp['font']))
+            if inside(eq_rects.get(pno, [])) and not prose(s):
+                continue
             for w in toks(s):
                 stoks.append(w); sloc.append(pno)
 
@@ -59,7 +79,8 @@ for el in body.iterchildren():
             pass
         if el.find('.//{http://schemas.openxmlformats.org/officeDocument/2006/math}oMathPara') is not None:
             continue
-        txt = ''.join(t.text or '' for t in el.iter(W + 't'))
+        # tabs and line breaks separate words ("SYM $M$<tab>Mô men" must not read "mmô")
+        txt = ''.join(' ' if t.tag != W + 't' else (t.text or '') for t in el.iter(W + 't', W + 'tab', W + 'br', W + 'cr'))
         if started:
             for w in toks(txt):
                 otoks.append(w); oloc.append(txt[:60])
