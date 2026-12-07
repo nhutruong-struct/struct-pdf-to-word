@@ -1,0 +1,17 @@
+# Phase 0. Prepare — Sonnet 5.5, medium
+
+Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md) sections 1–3 first.
+Also needed: `../reference/standard-json.md`; lesson "Measure the page geometry in phase 0" in `../reference/lessons.md`.
+
+1. Check the PDF has a text layer: open it with PyMuPDF and count characters on a few pages. If it is a scan, **stop** and tell the user: this workflow does not handle scans yet (see `ROADMAP.md` in the repository).
+2. Create the work folder:
+   ```bash
+   zsh "<plugin>/skills/convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
+   ```
+3. Fill in `standard.json`:
+   - document number and title;
+   - `skip_pages`: pages that are not body content (back cover, contents, foreword);
+   - `first_body_page`: the first page of body content;
+   - `page_offset`, `header_y`, `footer_y`: printed page number versus PDF page number, and the header/page-number zones. `gate.py 0` reads the printed page numbers and header positions from the PDF and reports the right values if yours differ;
+   - `foreword`: the foreword **copied verbatim** from the PDF.
+4. Write into `HANDOFF.md`: the source's page count, numbered equation count, table count and figure count (counted from the PDF). These are the reference numbers for later phases.

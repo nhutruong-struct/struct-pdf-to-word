@@ -1,13 +1,15 @@
 """Phase gate: objective checks a coordinator (or the phase itself) runs before the next phase.
 
-usage: venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K]
+usage: venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K] [--all]
 phase: 0, 1, 2, 3a (tables), 3b (figures), 3 (= 3a + 3b), 4a (build, automatic checks, layout),
-4b (every textdiff.py REVIEW line concluded in HANDOFF.md), 4 (= 4a + 4b), 5.
---pages A-B (phases 2, 3, 3a, 3b): check only what lies on source pages A to B, for one chunk of a
-long document; the last chunk runs the gate without --pages.
+4b (every textdiff.py REVIEW line concluded in qa/review_conclusions.tsv), 4 (= 4a + 4b), 5.
+--pages A-B (phases 2, 3, 3a, 3b, 4b): check only what lies on source pages A to B, for one chunk
+of a long document; the last chunk runs the gate without --pages.
 --part K (phase 5): check REVIEW_REPORT.part<K>.md, written by the reviewer of one page range.
 Uses out.docx (phase 1), out_f.docx + out.pdf (phases 2-4), REVIEW_REPORT.md (phase 5).
 Every line is CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED <detail>; the last line is GATE <n>: PASS | FAIL.
+A CHECK shows at most SHOW lines of detail; the full output is in qa/out/gate-<phase>.txt, and the
+check scripts write theirs to qa/out/<check>.txt.  --all prints every detail line.
 MANUAL items do not fail the gate but must be checked by eye and reported.
 ACCEPTED = an exception listed with its reason in standard.json "gate_accept" (checked by eye before).
 """
@@ -20,15 +22,30 @@ import stdcfg  # noqa: E402
 CFG = stdcfg.load()
 PY = sys.executable
 results = []
+LOG = []          # every line, for qa/out/gate-<phase>.txt
+SHOW = 6          # detail lines shown per CHECK without --all
+VERBOSE = "--all" in sys.argv
+OUTFILE = {"structure": None, "spacing": "spacing", "charset": "charset", "table numbers": "tabcmp",
+           "textdiff REVIEW lines": "textdiff"}
 
 
 def check(name, status, detail=""):
     results.append(status)
-    print(f"CHECK {name}: {status} {detail}".rstrip())
+    head, *rest = (detail or "").split("\n")
+    full = [f"CHECK {name}: {status} {head}".rstrip()] + rest
+    LOG.extend(full)
+    if VERBOSE or len(rest) <= SHOW:
+        print("\n".join(full))
+        return
+    print("\n".join(full[:SHOW + 1]))
+    src = OUTFILE.get(name)
+    more = f"qa/out/gate-{phase}.txt" + (f", qa/out/{src}.txt" if src else "")
+    print(f"  ... {len(rest) - SHOW} more lines in {more}")
 
 
 def run(*args):
-    p = subprocess.run([PY, *args], cwd=ROOT, capture_output=True, text=True)
+    """Run a check script with --all (the gate parses its full output; it also writes qa/out/)."""
+    p = subprocess.run([PY, *args, "--all"], cwd=ROOT, capture_output=True, text=True)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
@@ -86,7 +103,8 @@ def where():
 def gate_structure(docx):
     if not need(docx):
         return
-    rc, out = run("qa/structure.py", docx)
+    p = subprocess.run([PY, "qa/structure.py", docx], cwd=ROOT, capture_output=True, text=True)
+    out = (p.stdout or "") + (p.stderr or "")
     accept = CFG.get("gate_accept", {}).get("structure", {})
     for kind in ("Clause numbers", "Captions"):
         m = re.search(kind + r": source (\d+), docx (\d+), differences (\d+)\n((?:  .*\n?)*)", out)
@@ -104,7 +122,7 @@ def gate_structure(docx):
         ok = not bad and m.group(1) != "0"
         detail = f"source {m.group(1)}, docx {m.group(2)}, differences {len(bad)}"
         if bad:
-            detail += "\n" + "\n".join(bad)[:1500]
+            detail += "\n" + "\n".join(bad)
         check(f"structure {kind}", "PASS" if ok else "FAIL", detail)
 
 
@@ -149,7 +167,7 @@ def gate_tables(manual=True):
     grid = [l.split()[1] for l in lines if re.search(r"\bsrc 0\b", l)]
     ok_n = sum(l.startswith("OK") for l in lines)
     check("table numbers", "PASS" if not bad and (lines or PAGES) else "FAIL",
-          f"{ok_n} OK{where()}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+          f"{ok_n} OK{where()}" + ("\n" + "\n".join(bad) if bad else ""))
     if not manual:
         return
     if grid:
@@ -193,7 +211,7 @@ def gate_spacing(docx):
             else:
                 bad.append(l)
         check("spacing", "PASS" if not bad else "FAIL",
-              f"glued: {len(bad)}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+              f"glued: {len(bad)}" + ("\n" + "\n".join(bad) if bad else ""))
 
 
 def gate_charset(docx):
@@ -214,27 +232,65 @@ def gate_charset(docx):
         else:
             bad.append(l)
     check("charset", "PASS" if not bad else "FAIL",
-          f"suspects: {len(bad)}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+          f"suspects: {len(bad)}" + ("\n" + "\n".join(bad) if bad else ""))
+
+
+CONCLUSIONS = "qa/review_conclusions.tsv"
+VERDICTS = ("noise", "fixed", "deviation", "normalization")
+
+
+def read_conclusions():
+    """{id: (page, verdict, note)} from qa/review_conclusions.tsv, and the malformed rows.
+    Row: id <tab> page <tab> verdict <tab> note; '#' lines and the 'id' header are skipped."""
+    rows, bad = {}, []
+    if not os.path.exists(path(CONCLUSIONS)):
+        return rows, bad
+    for n, line in enumerate(open(path(CONCLUSIONS), encoding="utf-8"), 1):
+        if not line.strip() or line.startswith(("#", "id\t")):
+            continue
+        f = [x.strip() for x in line.rstrip("\n").split("\t", 3)]
+        if (len(f) < 4 or not re.fullmatch(r"r[0-9a-f]{6}", f[0]) or f[2] not in VERDICTS
+                or len(f[3]) < 3):
+            bad.append(f"line {n}: {line.strip()[:120]}")
+            continue
+        rows[f[0]] = tuple(f[1:])
+    return rows, bad
 
 
 def gate_review_lines():
-    """Phase 4b: every REVIEW line of textdiff.py has its id in the HANDOFF.md conclusions."""
-    if not (need("out_f.docx") and need("HANDOFF.md")):
+    """Phase 4b: every REVIEW line of textdiff.py has a row in qa/review_conclusions.tsv
+    (or, in a work folder from before 2.6.0, its id in HANDOFF.md)."""
+    if not need("out_f.docx"):
         return
     rc, out = run("qa/textdiff.py", "out_f.docx")
     lines = [l for l in out.splitlines() if l.startswith("REVIEW")]
     if not re.search(r"groups \d+", out):
         check("textdiff REVIEW lines", "FAIL", out.strip()[-300:])
         return
-    # the ids are unique hashes, so they are looked up in the whole file (headings may be translated)
-    done = set(re.findall(r"\br[0-9a-f]{6}\b", open(path("HANDOFF.md"), encoding="utf-8").read()))
+    if PAGES is not None:
+        lines = [l for l in lines if in_pages(int(re.match(r"REVIEW p(\d+)", l).group(1)))]
+    rows, bad = read_conclusions()
+    done = set(rows)
+    if os.path.exists(path("HANDOFF.md")):   # conclusions written before 2.6.0
+        done |= set(re.findall(r"\br[0-9a-f]{6}\b", open(path("HANDOFF.md"), encoding="utf-8").read()))
     ids = lambda l: re.findall(r"\[(r[0-9a-f]{6})\]$", l)
     open_ = [l for l in lines if not set(ids(l)) & done]
     m = re.search(r"groups .*", out)
-    detail = f"{len(lines)} lines ({m.group(0)}), {len(lines) - len(open_)} concluded in HANDOFF.md"
+    kinds = {}
+    for l in lines:
+        for i in ids(l):
+            if i in rows:
+                kinds[rows[i][1]] = kinds.get(rows[i][1], 0) + 1
+    detail = (f"{len(lines)} lines{where()} ({m.group(0)}), {len(lines) - len(open_)} concluded"
+              + (" (" + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())) + ")" if kinds else ""))
     if open_:
-        detail += f"; {len(open_)} without a conclusion:\n" + "\n".join(open_)[:1500]
+        detail += f"; {len(open_)} without a row in {CONCLUSIONS}:\n" + "\n".join(open_)
     check("textdiff REVIEW lines", "PASS" if not open_ else "FAIL", detail)
+    if bad:
+        check("review_conclusions.tsv rows", "FAIL",
+              f"{len(bad)} rows not `id<TAB>page<TAB>{'|'.join(VERDICTS)}<TAB>reason`:\n" + "\n".join(bad))
+    if kinds.get("deviation"):
+        check("REVIEW deviations", "MANUAL", f"{kinds['deviation']} real differences not fixed: each must be in HANDOFF.md part (a)")
 
 
 def gate_page_geometry():
@@ -299,8 +355,8 @@ phase = args[0] if args else ""
 opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
 if opt("--pages"):
     m = re.fullmatch(r"(\d+)-(\d+)", opt("--pages"))
-    if not m or phase not in ("2", "3", "3a", "3b"):
-        sys.exit("--pages A-B is for phases 2, 3, 3a, 3b")
+    if not m or phase not in ("2", "3", "3a", "3b", "4b"):
+        sys.exit("--pages A-B is for phases 2, 3, 3a, 3b, 4b")
     PAGES = (int(m.group(1)), int(m.group(2)))
 if phase == "0":
     need("src.pdf")
@@ -344,4 +400,8 @@ elif phase == "5":
     gate_report(f"REVIEW_REPORT.part{k}.md" if k else "REVIEW_REPORT.md")
 else:
     sys.exit("phase must be 0, 1, 2, 3, 3a, 3b, 4, 4a, 4b or 5")
-print(f"GATE {phase}: {'FAIL' if 'FAIL' in results else 'PASS'}")
+verdict = f"GATE {phase}: {'FAIL' if 'FAIL' in results else 'PASS'}"
+os.makedirs(path("qa/out"), exist_ok=True)
+with open(path(f"qa/out/gate-{phase}.txt"), "w", encoding="utf-8") as f:
+    f.write("\n".join(LOG + [verdict]) + "\n")
+print(verdict)

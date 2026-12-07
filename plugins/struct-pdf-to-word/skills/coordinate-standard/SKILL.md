@@ -9,14 +9,19 @@ argument-hint: "<file.pdf | work folder> [start phase]"
 You are the **Coordinator**. You orchestrate; you do not do the content work:
 - **Never edit** `ex/`, `standard.json`, `out*.docx`, `out.pdf`, `REVIEW_REPORT.md`. Every content change is made by a phase agent.
 - **You may** read any file, run `qa/gate.py` and the read-only check scripts in `qa/`, open page images to compare, and run `qa/review_merge.py` (a mechanical merge of the reviewers' part files into `REVIEW_REPORT.md`; it changes no finding).
-- **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus. The hard work is in the agents.
+- **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus; the hard work is in the agents, which get their own model. If this session runs on Opus (or at high effort), say once, in one line at the start, that Sonnet medium is enough for the Coordinator and saves tokens on every turn of a run that lasts hours; then go on with whatever the user keeps.
+
+**Stay small.** Every turn of the Coordinator re-reads its whole context, for the whole run. On TCVN 5574 the Coordinator ran on Opus for 272 turns, 22 % of the run's tokens, because plugin fixes and a release were done inside it.
+- **Only the conversion runs here.** Anything else the user asks for during the run (a fix to the plugin, a release, a layout tweak outside the phases, a question that needs reading code) goes to a **new session** (desktop app: `start_session` on the user's turn; CLI: tell the user to open one), never into this session and never as a phase agent's side job. A content change to the document goes to a phase agent, as always.
+- Read agents' reports and gate output, not files whole: the gate prints counts and the first problem lines, and the full output is in `qa/out/`; read slices of it with `grep` or a line range.
+- Keep your messages to the user to one line per phase.
 
 Talk to the user in their language.
 
 **The run is unattended.** The user gives a PDF, answers one round of questions at the start, and comes back to a finished Word file. After the start questions, do not stop to ask, to report progress and wait, or to offer the next phase: start it. Stop only for the cases in section 6.
 
 Paths, relative to this skill's folder:
-- workflow: `../convert-standard/WORKFLOW.md`. Read sections 1, 2 and 4 before starting.
+- workflow: `../convert-standard/WORKFLOW.md`. Read sections 1–3 before starting; the phase files (`phases/phase-<N>.md`) are for the agents, open one only to check a gate.
 - tools: `../convert-standard/tools/` (`setup.sh`, `qa/gate.py`…).
 
 This skill needs the Agent tool and the plugin's agents (Claude Code, desktop app or CLI). Where there is none, tell the user to run the phases by hand with `convert-standard` and `review-standard`, one new session per phase.
@@ -35,7 +40,7 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    - **Suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (a letter or accent clearly wrong, never a number, symbol or formula).
    - Only if the work folder is not a new one: the start phase.
 
-   Write the answers in `HANDOFF.md` under `## Run decisions`, so a later session follows the same policy. Besides that section, the Coordinator writes only `## Lessons for the plugin` (section 8).
+   Write the answers in `HANDOFF.md` under `## Run decisions`, so a later session follows the same policy. Besides that section, the Coordinator writes only `## Lessons for the plugin` (section 8) and `## Usage` (section 7).
 5. Before the first agent:
    - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
    - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
@@ -54,7 +59,7 @@ Phases run **one after another, one agent at a time**. Reason: phases 1–4 all 
 | 3a | Tables | `standard-phase-opus` | `opus` | `high` | `ex/src.txt` (tables, table `CAP`), `ex/tables.json`, `standard.json` (`table_fix`, `landscape_tables`, `landscape_table_pt`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 3a` |
 | 3b | Figures | `standard-phase-sonnet` | `sonnet` | `high` | `ex/src.txt` (`@FIG`, figure `CAP`, `LEGH`/`LEG`), `ex/img/`, `ex/rects.json`, `standard.json` (`merge_figs`), `HANDOFF.md` | `qa/gate.py 3b` |
 | 4a | Build, automatic checks, fix, layout | `standard-phase-sonnet` | `sonnet` | `high` | `ex/`, `standard.json`, `out*`, `HANDOFF.md` | `qa/gate.py 4a` |
-| 4b | Conclude every `textdiff.py` `REVIEW` line against the page image | `standard-phase-opus` | `opus` | `high` | `ex/src.txt` (only to fix a real difference, verbatim from the page image), `out*` (rebuild), `HANDOFF.md` | `qa/gate.py 4b` |
+| 4b | Conclude every `textdiff.py` `REVIEW` line against the page image | `standard-phase-opus` | `opus` | `high` | `qa/review_conclusions.tsv`, `ex/src.txt` and `ex/tables.json` (only to fix a real difference, verbatim from the page image), `out*` (rebuild), `HANDOFF.md` | `qa/gate.py 4b` |
 | 5 | Independent review | `standard-reviewer` | `opus` | `high` | only `REVIEW_REPORT.md` (or its part file) | `qa/gate.py 5` |
 | 6 | File into the library | `standard-phase-sonnet` | `sonnet` | `low` | the library folder | files in the right place |
 
@@ -66,15 +71,15 @@ For a short standard (under 40 pages), phases 0+1 and 2+3a+3b may share one agen
 
 ### 2.1 Long standards: page-range chunks
 
-Over about 80 source pages, one agent holding every equation or every table of the document loses details to context compaction. Split by source page range (PDF pages, from `first_body_page` to the last page), about 60 pages per chunk, cut at a clause or appendix boundary near that size:
+Over about 80 source pages, one agent holding every equation, table or `REVIEW` line of the document loses details to context compaction, and pays for its whole history on every turn. Split by source page range (PDF pages, from `first_body_page` to the last page), about 60 pages per chunk, cut at a clause or appendix boundary near that size:
 
-- **Phases 2, 3a and 3b** run as consecutive agents, one per chunk, each with the same model and effort as its phase. They stay sequential, because they all edit `ex/src.txt`: start chunk k+1 only after chunk k passed its gate.
-  - Brief: add `Pages: A-B. Work only on equations/tables/figures on these source pages; leave the others as they are.`
+- **Phases 2, 3a, 3b and 4b** run as consecutive agents, one per chunk, each with the same model and effort as its phase. They stay sequential, because they all edit `ex/src.txt`: start chunk k+1 only after chunk k passed its gate.
+  - Brief: add `Pages: A-B. Work only on equations/tables/figures/REVIEW lines on these source pages; leave the others as they are.`
   - Gate of each chunk: `qa/gate.py <phase> --pages A-B`. The **last** chunk must also pass `qa/gate.py <phase>` without `--pages`; send the failures it lists to that last agent (they may lie in earlier chunks).
 - **Phase 5** runs 2 or 3 reviewer agents **at the same time** (they only read), one per page range, started in the same turn.
   - Brief: add `Pages: A-B · Part: k` and `--pages A-B --part k`; each writes `REVIEW_REPORT.part<k>.md`. Part 1 also does the whole-document totals (equations, tables, figures, pages) and the front matter.
   - Gate of each part: `qa/gate.py 5 --part k`. When all parts pass their heading check, run `venv/bin/python qa/review_merge.py`, then `qa/gate.py 5` on the merged `REVIEW_REPORT.md`.
-- Phases 0, 1, 4a, 4b and 6 run as one agent each, whatever the length.
+- Phases 0, 1, 4a and 6 run as one agent each, whatever the length.
 
 ## 3. Starting a phase agent
 
@@ -87,7 +92,7 @@ Brief, in this order:
 ```text
 Goal: <document number> – phase <n>: <work>.
 Work folder: <absolute path>. Work only there.
-Read <absolute path of the plugin>/skills/convert-standard/SKILL.md and WORKFLOW.md, and do exactly phase <n> in child mode.
+Read <absolute path of the plugin>/skills/convert-standard/SKILL.md, WORKFLOW.md sections 1–3 and phases/phase-<n>.md, and do exactly phase <n> in child mode.
      (phase 5: read <…>/skills/review-standard/SKILL.md and review in --child mode)
 Pages: <A-B, for a chunk (section 2.1); omit otherwise> · Part: <k, phase 5 parts only>
 Files yours: <"Files it may edit" column> · Not yours: every other file.
@@ -95,10 +100,13 @@ Done when: venv/bin/python qa/gate.py <n> [--pages A-B | --part k] prints "GATE 
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
 Decisions: do not decide deviations from the source yourself. Record them in HANDOFF.md parts (b)/(c) and list them in the report.
 The user is not watching: never ask the user; anything you cannot settle goes in the report as BLOCKED.
-Same step fails twice: stop and report BLOCKED. End with the PHASE REPORT block, then `Lesson: ...` or `Lesson: none`.
+Same step fails twice: stop and report BLOCKED. After about 150 turns: write `## Continue here` in HANDOFF.md and report CONTINUE.
+End with the PHASE REPORT block (under about 30 lines; details in files), then `Lesson: ...` or `Lesson: none`.
 ```
 
-Call the Agent tool with `subagent_type` = the agent, `model` and `effort` from the table, `run_in_background` true where the tool has it, and the brief as `prompt`.
+Call the Agent tool with `subagent_type` = the agent, `model` and `effort` from the table, `run_in_background` true where the tool has it, `description` = the phase and chunk as you report it (`Phase 2 (pages 7-66)`: `qa/usage.py` uses it as the agent's label), and the brief as `prompt`.
+
+A continuation (the agent reported `CONTINUE`, or a new agent after a stop) gets the same brief plus: `Continue from HANDOFF.md ## Continue here; do not redo what it lists as done.`
 
 Report each start in one line: `Phase 2 · Opus · high — Equations` (a chunk: `Phase 2 (pages 61–120) · Opus · high — Equations`). Then end your turn; do not poll the agent.
 
@@ -115,9 +123,10 @@ An agent ends with a PHASE REPORT block (format in convert-standard and review-s
    - phase 2: open a few `qa/eq*.png` images, especially equations with fractions, roots, exponents;
    - phase 3a: see which `@GRID` tables are reported as compared by eye;
    - phase 3b: open a few figures side by side with the source, especially merged ones;
-   - phase 4b: gate 4b already checks that every `REVIEW` id has a conclusion; read a sample of "noise" conclusions and check that each gives a concrete reason.
+   - phase 4b: gate 4b already checks that every `REVIEW` id has a well-formed row in `qa/review_conclusions.tsv`; read about 10 `noise` rows (`awk -F'\t' '$3 == "noise" && ++n % 10 == 1' qa/review_conclusions.tsv`) and check that each gives a concrete reason.
 4. Decide, in the same turn:
    - **Passes:** one line to the user (`Phase 2 ✓ GATE 2: PASS, 3 MANUAL checked`), then start the next phase.
+   - **Status `CONTINUE`** (the agent stopped at about 150 turns and wrote `## Continue here`): start a **fresh** agent for the same phase or chunk, same model and effort, with the continuation line of section 3. This is not a failure. An agent that hit its turn limit without writing `## Continue here` (its result says it stopped early): send it once, "Write `## Continue here` in HANDOFF.md and stop", then start the fresh agent.
    - **Does not pass:** send the concrete defects back to **that same agent** (SendMessage to its id); do not start a new one.
    - **The same phase fails twice, or the agent reports BLOCKED:** stop (section 6).
 
@@ -148,7 +157,8 @@ Then tell the user what failed, with the gate output and the agent's report, and
 
 When the Word file is ready (and filed), in the user's language, short:
 - where the `.docx` and `.pdf` are;
-- one line per phase (and chunk): agent, model and effort, gate result, number of MANUAL items checked;
+- one line per phase (and chunk): agent, model and effort, gate result, number of MANUAL items checked, turns and tokens;
+- the usage table: run `venv/bin/python qa/usage.py --since <start date of the run> --handoff`, which writes it into `HANDOFF.md` → `## Usage`, and quote its Total row (and any agent with an unusually high peak context or turn count);
 - the (b) and (c) items and what the policy did with each (page and exact place), so the user can reverse any of them later;
 - the `Lesson:` lines from the agents.
 
@@ -156,12 +166,12 @@ If a push-notification tool is available, send one line ("TCVN xxxx: Word file r
 
 ## 8. Feed the lessons back into the plugin
 
-The plugin gets better only if what tripped this run reaches its repository. Follow WORKFLOW.md section 9:
+The plugin gets better only if what tripped this run reaches its repository. Follow `../convert-standard/reference/feedback.md`:
 
 1. **During the run:** after every phase report, append to `HANDOFF.md` → `## Lessons for the plugin` each `Lesson:` line that is not `none`, each gate that failed and why, each `gate_accept` entry an agent added, each patch script an agent wrote in `ex/`.
-2. **After the final report:** sort the list as WORKFLOW.md section 9 says (tool defect, missing option, workflow lesson, one-off) and show it in a short table.
+2. **After the final report:** sort the list as `reference/feedback.md` says (tool defect, missing option, workflow lesson, one-off) and show it in a short table.
 3. If at least one item is not a one-off, ask one question: open a pull request with these lessons (recommended), open an issue only, or not now. This question comes after the Word file is ready, so it never holds up the run.
-4. On "pull request": start it as a **new session** (desktop app: `start_session` on this turn of the user's, fresh context, model Opus, folder = where the user keeps the clone or a new one) or, in the CLI, a fresh general-purpose agent. Brief: the sorted list, the document number and pages, the copyright rule, and the steps of WORKFLOW.md section 9. The Coordinator itself never edits the plugin.
-5. On "issue only": open the issues (`gh issue create`) or write `PLUGIN_FEEDBACK.md`, as section 9 says, and give the user the links.
+4. On "pull request": start it as a **new session** (desktop app: `start_session` on this turn of the user's, fresh context, model Opus, folder = where the user keeps the clone or a new one) or, in the CLI, a fresh general-purpose agent. Brief: the sorted list, the document number and pages, the copyright rule, and the steps of `reference/feedback.md`. The Coordinator itself never edits the plugin.
+5. On "issue only": open the issues (`gh issue create`) or write `PLUGIN_FEEDBACK.md`, as `reference/feedback.md` says, and give the user the links.
 
 Nothing from the document (source PDF, converted files, `ex/`, more than a few words of text) ever goes into the pull request or the issue.

@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Create the work folder for one standard: setup.sh <file.pdf> <work folder>
-# Safe to rerun: refreshes scripts/ and qa/ from the plugin, never touches ex/, standard.json, HANDOFF.md.
+# Safe to rerun: refreshes scripts/ and the qa/*.py tools from the plugin, never touches ex/, standard.json,
+# HANDOFF.md or the data in qa/ (review_conclusions.tsv, out/, sheets).
 set -e
 PDF="$1"; WORK="$2"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -12,8 +13,12 @@ if [[ -f "$WORK/src.pdf" ]] && ! cmp -s "$PDF" "$WORK/src.pdf"; then
   echo "The work folder already has a different src.pdf. Use another folder."; exit 1
 fi
 cp "$PDF" "$WORK/src.pdf"
-rm -rf "$WORK/scripts" "$WORK/qa"
-cp -R "$HERE/scripts" "$HERE/qa" "$WORK/"
+rm -rf "$WORK/scripts"
+cp -R "$HERE/scripts" "$WORK/"
+# qa/ also holds work data (review_conclusions.tsv, out/, sheets): replace only the tools
+mkdir -p "$WORK/qa"
+rm -f "$WORK"/qa/*.py(N)
+cp "$HERE"/qa/*.py "$WORK/qa/"
 [[ -f "$WORK/standard.json" ]] || cp "$HERE/templates/standard.json" "$WORK/standard.json"
 [[ -f "$WORK/HANDOFF.md" ]] || cp "$HERE/templates/HANDOFF.md" "$WORK/HANDOFF.md"
 

@@ -10,6 +10,6 @@
 
 - [ ] `python3 tools/validate.py` passes.
 - [ ] Content stays verbatim; any new automatic content change is reported to part (b).
-- [ ] `WORKFLOW.md` / `SKILL.md` / `README.md` updated if behaviour changed.
+- [ ] `WORKFLOW.md` / `phases/` / `reference/` / `SKILL.md` / `README.md` updated if behaviour changed.
 - [ ] Version and `CHANGELOG.md` updated if this is a release.
 - [ ] No copyrighted document content in the diff.
