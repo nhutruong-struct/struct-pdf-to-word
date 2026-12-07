@@ -1,43 +1,212 @@
+"""Equation comparison sheets: each ex/eqs.txt equation cropped from src.pdf (top) above the
+same equation cropped from the built PDF (bottom), five per image, written to qa/eq00.png, ...
+
+usage: eqsheet.py out.pdf
+
+- eqs.txt lines are `key | (number) | LaTeX`; blank lines and lines starting with `#` are
+  skipped, and only the first two `|` split a line, so the LaTeX may contain `|`.
+- The source crop is the key's rectangle in ex/rects.json.
+- A numbered equation is found in the output by its number at the right margin, searching
+  forward from the previous one.  Unnumbered equations are taken in src.txt order (`@MATH`
+  lines included, so they are not mistaken for one another): each is the display formula (a
+  block of lines set only in the math font) from the previous equation on and before the next
+  numbered one whose letters best match its LaTeX.  Formulas set close together may share one
+  block, and then one crop.
+- A key missing from rects.json, or an equation not found in the output, gets a red strip
+  instead of its crop; both are listed at the end.
+"""
+import json
 import os
-import fitz, re, sys, json
-S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
-src = fitz.open(S + 'src.pdf'); out = fitz.open(os.path.join(S, sys.argv[1]))
-R = json.load(open(S + 'ex/rects.json'))
-eqs = [l.split('|') for l in open(S + 'ex/eqs.txt') if l.strip()]
-pairs = []
-for name, num, tex in eqs:
-    name, num = name.strip(), num.strip()
-    pno, *r = R[name]
-    a = src[pno - 1].get_pixmap(dpi=130, clip=fitz.Rect(r) + (-2, -4, 2, 4))
-    b = None
-    for p in out:
-        if num:
+import re
+import sys
+import unicodedata
+from collections import Counter
+
+import fitz
+
+S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/"
+GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "varepsilon": "ε", "zeta": "ζ",
+         "eta": "η", "theta": "θ", "vartheta": "θ", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ",
+         "pi": "π", "rho": "ρ", "sigma": "σ", "tau": "τ", "upsilon": "υ", "phi": "φ", "varphi": "φ", "chi": "χ",
+         "psi": "ψ", "omega": "ω", "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π",
+         "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω"}
+
+
+def load_eqs(path):
+    eqs = []
+    for line in open(path, encoding="utf-8"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|", 2)]
+        if len(parts) < 3:
+            print(f"eqsheet: skipped, not `key | number | LaTeX`: {line.strip()[:60]}")
+            continue
+        eqs.append(tuple(parts))
+    return eqs
+
+
+def chars(text):
+    """Letters and digits, math alphanumerics folded to plain ones (𝑄 -> Q)."""
+    return Counter(c for c in unicodedata.normalize("NFKC", text) if c.isalnum())
+
+
+def tex_chars(tex):
+    tex = re.sub(r"\\([A-Za-z]+)", lambda m: GREEK.get(m.group(1), " "), tex)
+    return chars(tex)
+
+
+_LINES = {}
+
+
+def page_lines(page):
+    """Text lines of a page (cached: every equation searches the same pages)."""
+    key = (id(page.parent), page.number)
+    if key not in _LINES:
+        _LINES[key] = [ln for blk in page.get_text("dict")["blocks"] for ln in blk.get("lines", [])]
+    return _LINES[key]
+
+
+def find_numbered(out, num, start):
+    """(page index, Rect) of the line that is exactly the number, at or after start=(page, y)."""
+    for exact in (True, False):
+        for pi in range(start[0], len(out)):
             hits = []
-            for blk in p.get_text('dict')['blocks']:
-                for ln in blk.get('lines', []):
-                    tx = ''.join(sp['text'] for sp in ln['spans']).replace(' ', '')
-                    if tx.endswith(num) and ln['bbox'][2] > 500:
-                        hits.append(fitz.Rect(ln['bbox']))
+            for ln in page_lines(out[pi]):
+                tx = "".join(sp["text"] for sp in ln["spans"]).replace(" ", "")
+                r = fitz.Rect(ln["bbox"])
+                if (pi, r.y0) < start or r.x1 <= 500:
+                    continue
+                if tx == num if exact else tx.endswith(num):
+                    hits.append(r)
+            if hits:
+                return pi, min(hits, key=lambda r: r.y0)
+    return None
+
+
+def math_blocks(page):
+    """Rects of display formulas: runs of lines whose text is all in the math font."""
+    rects = []
+    for ln in page_lines(page):
+        spans = [sp for sp in ln["spans"] if sp["text"].strip()]
+        if spans and all("Math" in sp["font"] for sp in spans):
+            rects.append((fitz.Rect(ln["bbox"]), "".join(sp["text"] for sp in spans)))
+    rects.sort(key=lambda x: x[0].y0)
+    blocks = []
+    for r, t in rects:
+        if blocks and r.y0 < blocks[-1][0].y1:   # overlapping lines: fraction, big brackets
+            blocks[-1] = (blocks[-1][0] | r, blocks[-1][1] + t)
         else:
-            hits = p.search_for('15,4')
-        if hits:
-            h = hits[0]
-            b = p.get_pixmap(dpi=130, clip=fitz.Rect(40, h.y0 - 30, 560, h.y1 + 30)); break
-    pairs.append((name + ' ' + num, a, b))
-per = 5
-for g in range(0, len(pairs), per):
-    grp = pairs[g:g + per]
-    W = max(max(a.width, b.width if b else 0) for _, a, b in grp)
-    H = sum(a.height + (b.height if b else 20) + 30 for _, a, b in grp)
-    o = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, W, H), False); o.clear_with(255)
-    y = 0
-    for lab, a, b in grp:
-        a.set_origin(0, y); o.copy(a, a.irect); y += a.height + 4
-        if b:
-            b.set_origin(0, y); o.copy(b, b.irect); y += b.height
-        y += 26
-        # separator
-        for x in range(W):
-            pass
-    o.save(S + f'qa/eq{g // per:02d}.png')
-print(len(pairs))
+            blocks.append((r, t))
+    return blocks
+
+
+def score(block_text, tex):
+    b, t = chars(block_text), tex_chars(tex)
+    return sum((b & t).values()) - 0.5 * sum((b - t).values())
+
+
+def display_items(eqs):
+    """Display equations in document order: (key or None, number, LaTeX) for every `@EQ key`
+    and `@MATH` line of src.txt; eqs.txt keys src.txt does not use come last."""
+    table = {name: (num, tex) for name, num, tex in eqs}
+    items, used = [], set()
+    for line in open(S + "ex/src.txt", encoding="utf-8"):
+        m = re.match(r"@EQ (\S+)", line)
+        if m and m.group(1) in table:
+            items.append((m.group(1),) + table[m.group(1)])
+            used.add(m.group(1))
+            continue
+        m = re.match(r"@MATH(?:\[[^\]]*\])?\s+(\([^)]*\))?\s*(.*)$", line.rstrip("\n"))
+        if m:
+            items.append((None, m.group(1) or "", m.group(2)))
+    return items + [e for e in eqs if e[0] not in used]
+
+
+def locate(out, items):
+    """(page index, crop Rect) of each item in the output PDF, or None."""
+    found = [None] * len(items)
+    pos = (0, -1.0)
+    for k, (name, num, tex) in enumerate(items):
+        if num:
+            hit = find_numbered(out, num, pos)
+            if hit:
+                found[k] = (hit[0], fitz.Rect(40, hit[1].y0 - 30, 560, hit[1].y1 + 30))
+                pos = (hit[0], hit[1].y0)
+    # unnumbered: in order, each the best-matching display formula after the previous item
+    blocks = {}
+    after = (0, -1.0)
+    for k, (name, num, tex) in enumerate(items):
+        if num:
+            if found[k]:
+                after = (found[k][0], found[k][1].y1 - 30)   # the number line; crops carry 30 pt margins
+            continue
+        nxt = next((found[j] for j in range(k + 1, len(items)) if found[j] and items[j][1]), None)
+        hi = (nxt[0], nxt[1].y0 + 30) if nxt else (len(out), 0.0)
+        best = None
+        for pi in range(after[0], min(hi[0] + 1, len(out))):
+            if pi not in blocks:
+                blocks[pi] = math_blocks(out[pi])
+            for r, t in blocks[pi]:
+                if not after < (pi, r.y0) < hi:
+                    continue
+                sc = score(t, tex)
+                if sc > 0 and (best is None or sc > best[0]):
+                    best = (sc, pi, r)
+        if best:
+            found[k] = (best[1], fitz.Rect(40, best[2].y0 - 8, 560, best[2].y1 + 8))
+            after = (best[1], best[2].y0 - 0.01)   # the next item may share this block
+    return found
+
+
+def main():
+    src = fitz.open(S + "src.pdf")
+    out = fitz.open(os.path.join(S, sys.argv[1]))
+    rects = json.load(open(S + "ex/rects.json"))
+    eqs = load_eqs(S + "ex/eqs.txt")
+    items = display_items(eqs)
+    hits = locate(out, items)
+    where = {}
+    for (name, num, tex), h in zip(items, hits):
+        if name is not None and name not in where:
+            where[name] = h
+    found = [where.get(name) for name, num, tex in eqs]
+    pairs, no_rect, not_found = [], [], []
+    for k, (name, num, tex) in enumerate(eqs):
+        a = b = None
+        if name in rects:
+            pno, *r = rects[name]
+            a = src[pno - 1].get_pixmap(dpi=130, clip=fitz.Rect(r) + (-2, -4, 2, 4))
+        else:
+            no_rect.append(name)
+        if found[k]:
+            b = out[found[k][0]].get_pixmap(dpi=130, clip=found[k][1])
+        else:
+            not_found.append(f"{name} {num}".strip())
+        pairs.append((f"{name} {num}".strip(), a, b))
+    per = 5
+    for g in range(0, len(pairs), per):
+        grp = pairs[g:g + per]
+        width = max(max(a.width if a else 200, b.width if b else 200) for _, a, b in grp)
+        height = sum((a.height if a else 20) + (b.height if b else 20) + 30 for _, a, b in grp)
+        o = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, width, height), False)
+        o.clear_with(255)
+        y = 0
+        for lab, a, b in grp:
+            for pix in (a, b):
+                if pix:
+                    pix.set_origin(0, y)
+                    o.copy(pix, pix.irect)
+                    y += pix.height + 4
+                else:   # red strip: no source rect, or not found in the output
+                    o.set_rect(fitz.IRect(0, y + 4, 200, y + 16), (255, 0, 0))
+                    y += 20
+            y += 26
+        o.save(S + f"qa/eq{g // per:02d}.png")
+    print(len(pairs))
+    if no_rect:
+        print("no rect in rects.json:", ", ".join(no_rect))
+    if not_found:
+        print("not found in the output:", ", ".join(not_found))
+
+
+main()
