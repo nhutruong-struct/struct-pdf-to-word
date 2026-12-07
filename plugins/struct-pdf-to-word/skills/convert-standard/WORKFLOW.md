@@ -274,7 +274,7 @@ Run the full set of checks:
 | Check | Command | Passes when |
 |---|---|---|
 | Wording, numbers | `venv/bin/python qa/textdiff.py out_f.docx` | The script filters noise itself. **Open the PDF and look at every `REVIEW` line by hand**, and write the conclusion in `HANDOFF.md`. Never skip one because it "looks like noise". Real noise is usually text inside figures, or a "Bảng … (kết thúc)" line |
-| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`) |
+| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`). Lines with `[relation]`, `[paren]`, `[symbol]`, `[dash]` come from spacing rules: a relation sign without spaces, a word glued to "(" or ")", a word glued to a symbol or a prime, a dash glued to a word ("−theo"). Fix them in `src.txt` where the source image shows a space; a sweep of `src.txt` for the same pattern usually finds more |
 | Structure | `venv/bin/python qa/structure.py out_f.docx` | `differences 0` |
 | Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
 | Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |

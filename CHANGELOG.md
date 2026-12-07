@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.0 – 2026-12-07
+
+- `qa/spacing.py` adds spacing rules on the docx text outside math, for spaces lost where the source text layer is split around symbols and so cannot be compared: `[relation]` a relation sign (`= ≠ ≈ ≤ ≥ < >`) without a space on each side, `[paren]` a letter or digit before "(" or a letter after ")", `[symbol]` a symbol or prime glued to a word ("S′đến"), `[dash]` a "−" or "–" glued to the next word ("−theo"). Subtraction inside math ("h−a", "1−ω") is never reported. Rule lines use the same `'token' = …` format, so `gate.py` counts them and `gate_accept` → `spacing` accepts them; the existing glued-word check is unchanged.
+- `scripts/build.py` sets a character style "Math Text" (no formatting, the page looks the same) on the runs of simple `$math$`, so the checks can tell symbols from words.
+
 ## 2.1.1 – 2026-12-07
 
 - `qa/eqsheet.py` skips `#` comment lines in `eqs.txt` (they stopped it with a `KeyError`) and splits a line only at its first two `|`, so the LaTeX may contain `|`.
