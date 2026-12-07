@@ -58,6 +58,7 @@ Talk to the user in their language (the source standards are usually Vietnamese)
 7. **Phase 6** (only after the user has approved the review report, or, in a Coordinator run, after the review is clean and the `## Run decisions` policy has been applied): copy the files into the standards library as in WORKFLOW.md sections 3 and 4, phase 6, then run `zip -d '<file>.docx' '*/'`.
    - Never overwrite an existing file without asking.
    - Back up the old file before replacing it.
+8. **After phase 6:** offer the user to feed this conversion's lessons back into the plugin (pull request or issue), as WORKFLOW.md section 9 says. Keep `HANDOFF.md` → `## Lessons for the plugin` up to date in every phase so the list is ready.
 
 ## Child mode (`--phase N`)
 
