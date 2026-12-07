@@ -44,7 +44,7 @@ Start a new Claude Code session. You now have:
 
 | Command | What it does |
 |---|---|
-| `/struct-pdf-to-word:coordinate-standard <file.pdf>` | **Recommended.** A Coordinator runs all 7 phases, one child session per phase with the right model and effort, checks every gate itself, and only asks you for the decisions that are yours. |
+| `/struct-pdf-to-word:coordinate-standard <file.pdf>` | **Recommended.** Asks your decisions once, then runs all 7 phases unattended, one agent per phase with the right model, checks every gate itself, and tells you when the Word file is ready. |
 | `/struct-pdf-to-word:convert-standard <file.pdf \| work folder> [--phase N]` | Run phases 0–4 and 6 by hand. |
 | `/struct-pdf-to-word:review-standard <work folder>` | Phase 5: independent review, in a fresh session. |
 
@@ -68,7 +68,7 @@ The repository also carries a Codex marketplace (`.agents/plugins/marketplace.js
 codex plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
 ```
 
-Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app), and ask Codex to use the `convert-standard` skill on your PDF. Codex runs the phases by hand (`convert-standard`, then `review-standard` in a new session); the `coordinate-standard` Coordinator and the three agents need Claude Code's child sessions. If something does not work on Codex, please [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues).
+Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app), and ask Codex to use the `convert-standard` skill on your PDF. Codex runs the phases by hand (`convert-standard`, then `review-standard` in a new session); the `coordinate-standard` Coordinator and the three agents need Claude Code's agents. If something does not work on Codex, please [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues).
 
 ### From a local clone (for contributors)
 
@@ -90,7 +90,9 @@ Open a Claude Code session (Sonnet, effort medium is enough for the Coordinator)
 /struct-pdf-to-word:coordinate-standard "~/Desktop/TCVN xxxx-yyyy.pdf"
 ```
 
-The Coordinator creates a work folder next to the PDF, runs each phase in its own child session, checks each gate, starts the independent review, and then asks you to approve the normalizations and suspected source errors it found.
+The Coordinator creates a work folder next to the PDF and asks its questions once: where to file the result, and what to do with normalizations and suspected source errors. Then it runs every phase as a background agent, checks each gate, runs the independent review and files the Word file and PDF, without waiting for you between phases. It stops early only if a phase fails its gate twice.
+
+For a run without pauses, use a permission mode that does not ask before every edit (auto mode or accept edits) and keep the Mac awake.
 
 To run the phases by hand instead, one new session per phase:
 

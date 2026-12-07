@@ -2,6 +2,15 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.3.0 – 2026-12-07
+
+The Coordinator runs unattended: give it a PDF, answer one round of questions, come back to a Word file.
+
+- `coordinate-standard` runs every phase as one of the plugin's background agents, in the desktop app as in the CLI, and starts the next phase itself when the gate passes. Before, in the desktop app each phase was a new session; the app does not let a session start sessions on its own turns, so every phase waited as a card for the user to click.
+- The decisions that used to stop the run are asked once at the start and written in `HANDOFF.md` under `## Run decisions`: the library folder and whether to back up and replace existing files, keeping or undoing the normalizations of part (b), keeping suspected source errors of part (c) verbatim or fixing obvious typos. The review's (b)/(c) items are handled by that policy, and the final report lists each one so it can be reversed.
+- The run stops only when a phase fails its gate twice, an agent is blocked, part (a) is not clean after two fix rounds, or a step needs a decision the start questions did not cover. It suggests a permission mode that does not pause on every edit, keeps the Mac awake and sends a push notification where the tools exist.
+- Phase agents and the reviewer never ask the user; what they cannot settle is reported as `BLOCKED`.
+
 ## 2.2.4 – 2026-12-07
 
 - `WORKFLOW.md` section 8, "Lessons from TCVN 5574:2018", written for any document: `\bar` instead of `\overline`, combining accents, measuring the page geometry in phase 0, layout options instead of patch scripts, the rebuild order when a patch script is still needed, sweeping `src.txt` after a lost space, dash versus minus, look-alike Cyrillic letters, fixing source typos only on the user's decision, and how to use `gate_accept` (`table numbers`, `spacing`, `structure`).
