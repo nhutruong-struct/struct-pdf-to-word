@@ -1,0 +1,17 @@
+# Troubleshooting
+
+Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md) sections 1–3 first.
+
+**Word asks for "Grant File Access", or `finalize.sh` stops with exit code 2.** The first time Word saves into a folder it asks for access and waits. `finalize.sh` does not hang: after `FINALIZE_TIMEOUT` seconds (default 300) it stops with exit code 2 and names the folder to allow. Switch to Word, allow the folder (or close whatever other dialog is open: file in use, recovered documents, sign-in), close the half-finished copy without saving, and run the phase again. `FINALIZE_TIMEOUT=600` gives Word more time on a very long document; `WORD_DIR=<folder>` makes Word work in a folder it can already write to. The Coordinator warns about this before the first agent; the library folder may need the same permission in phase 6.
+
+**The run keeps pausing.** The session's permission mode asks before edits or shell commands. Switch to auto mode or accept edits before starting the Coordinator; it never changes the mode itself. Keep the Mac awake for a run of several hours (the Coordinator does it in the desktop app).
+
+**The run stopped with a failed gate.** The Coordinator stops when the same phase fails its gate twice. Read the gate output it quotes and the full output in `qa/out/gate-<phase>.txt`, then start again with `/struct-pdf-to-word:coordinate-standard "<work folder>"`; it continues from the first unfinished phase in `HANDOFF.md`. A check that misfires on a real exception can be accepted under `gate_accept` in `standard.json`, with its reason (see [`standard-json.md`](standard-json.md)).
+
+**`setup.sh` warns that the PDF has almost no text layer.** The PDF is probably a scan. Scanned PDFs are not supported yet (see the repository `ROADMAP.md`).
+
+**`setup.sh` says "Microsoft Word not found".** Install Word in `/Applications`; without it equations cannot be converted and the PDF cannot be exported.
+
+**A work folder from an older release.** Rerun `setup.sh "<file.pdf>" "<work folder>"` (in the plugin's `skills/convert-standard/tools/`) to refresh `scripts/` and `qa/*.py`. It never touches `ex/`, `standard.json`, `HANDOFF.md` or the data in `qa/`.
+
+**Still stuck?** Use the [Conversion problem or Bug report template](https://github.com/nhutruong-struct/struct-pdf-to-word/issues/new/choose). Give the document number, the page and a small screenshot; never attach the PDF or the converted file.
