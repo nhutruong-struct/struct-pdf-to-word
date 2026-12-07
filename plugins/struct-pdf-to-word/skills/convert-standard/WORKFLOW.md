@@ -267,7 +267,7 @@ venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx ou
 4. export the PDF;
 5. close the file.
 
-On the first run macOS asks whether Word may access the folder: allow it. If it hangs because Word has a dialog open, close every document in Word and run it again.
+On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name, so two work folders can be finalized one after the other without closing each other's document.
 
 Run the full set of checks:
 

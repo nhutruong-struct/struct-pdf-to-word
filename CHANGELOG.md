@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.2 – 2026-12-07
+
+- `scripts/finalize.sh` no longer hangs when Word waits on a dialog (above all "Grant File Access" the first time it saves into a folder): after `FINALIZE_TIMEOUT` seconds (default 300) it stops with exit code 2 and says which folder to allow and what to close. An AppleEvent timeout or any other Word error ends with exit code 1 and Word's message.
+- `scripts/finalize.sh` gives Word's working copy a name unique to the run (`_f_<pid>.docx`), so two runs never close each other's document, and checks its arguments and that Word is installed.
+
 ## 2.2.1 – 2026-12-07
 
 - `qa/textdiff.py` no longer drops every source line that lies in an equation's rectangle. Rectangles of display equations often take in the "trong đó / where …" lines and inline-symbol sentences around them, which `src.txt` keeps as text; those lines (three words or more outside the math fonts) are now compared. Only lines in figure rectangles (`@FIG`, `{img …}`) are dropped. On TCVN 5574:2018 the REVIEW lines fell from 405 to 356, and a word deleted from such a sentence is now shown as exactly that word instead of being hidden in a whole-line REVIEW.
