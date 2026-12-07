@@ -6,6 +6,15 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+### Added
+
+- Plugin icon `plugins/struct-pdf-to-word/.claude-plugin/icon.png` (1024 px PNG; source `docs/assets/icon.svg`), declared as `icon` in `.claude-plugin/plugin.json`; `claude plugin validate` no longer warns `ICON_MISSING`.
+- `.claude-plugin/plugin.json` sets `displayName` ("Struct PDF to Word"), `documentationUrl` and `supportUrl`; the Claude marketplace entry sets `displayName`, `author`, `repository`, `license` and `keywords`, and the Codex marketplace shows "Struct PDF to Word".
+
+### Changed
+
+- The plugin `README.md` opens with an overview and key use cases (it is the listing description in Anthropic's plugin directory); the marketplace descriptions and keywords name TCXDVN too.
+
 ## 2.6.3 – 2026-12-08
 
 ### Changed
