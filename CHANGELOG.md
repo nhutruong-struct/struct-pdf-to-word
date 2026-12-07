@@ -6,6 +6,8 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.6.2 – 2026-12-08
+
 ### Changed
 
 - `README.md`, `CONTRIBUTING.md` and `ROADMAP.md` rewritten for 2.6.1: status and limits, one-step install, the unattended Coordinator, the phases table with agent, model and effort, outputs, token notes, troubleshooting; the contribution and release process; what 2.0–2.6.1 delivered and what is still open.
