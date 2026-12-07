@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.4.0 – 2026-12-07
+
+- After a successful conversion, the Coordinator offers to feed what tripped the run back into the plugin: it collects the agents' `Lesson:` lines, failed gates, `gate_accept` entries and patch scripts in `ex/` in `HANDOFF.md` → `## Lessons for the plugin` during the run, sorts them at the end (tool defect, missing option, workflow lesson, one-off) and asks once whether to open a pull request, an issue, or nothing. The pull request runs as a separate session (or agent) in a clone or fork of the repository; the Coordinator never edits the plugin itself.
+- New `WORKFLOW.md` section 9 describes the procedure, including the copyright rule: no source or converted files and no more than a few words of the document's text in a pull request or issue, only the pattern, the page and a synthetic example.
+- `convert-standard` offers the same after phase 6 when the phases are run by hand. The `HANDOFF.md` template gets the `## Run decisions` and `## Lessons for the plugin` sections.
+
 ## 2.3.0 – 2026-12-07
 
 The Coordinator runs unattended: give it a PDF, answer one round of questions, come back to a Word file.

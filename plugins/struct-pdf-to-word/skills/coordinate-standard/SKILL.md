@@ -35,7 +35,7 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    - **Suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (a letter or accent clearly wrong, never a number, symbol or formula).
    - Only if the work folder is not a new one: the start phase.
 
-   Write the answers in `HANDOFF.md` under `## Run decisions` (the one write the Coordinator makes to it), so a later session follows the same policy.
+   Write the answers in `HANDOFF.md` under `## Run decisions`, so a later session follows the same policy. Besides that section, the Coordinator writes only `## Lessons for the plugin` (section 8).
 5. Before the first agent:
    - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
    - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
@@ -132,3 +132,15 @@ When the Word file is ready (and filed), in the user's language, short:
 - the `Lesson:` lines from the agents.
 
 If a push-notification tool is available, send one line ("TCVN xxxx: Word file ready") as well.
+
+## 8. Feed the lessons back into the plugin
+
+The plugin gets better only if what tripped this run reaches its repository. Follow WORKFLOW.md section 9:
+
+1. **During the run:** after every phase report, append to `HANDOFF.md` → `## Lessons for the plugin` each `Lesson:` line that is not `none`, each gate that failed and why, each `gate_accept` entry an agent added, each patch script an agent wrote in `ex/`.
+2. **After the final report:** sort the list as WORKFLOW.md section 9 says (tool defect, missing option, workflow lesson, one-off) and show it in a short table.
+3. If at least one item is not a one-off, ask one question: open a pull request with these lessons (recommended), open an issue only, or not now. This question comes after the Word file is ready, so it never holds up the run.
+4. On "pull request": start it as a **new session** (desktop app: `start_session` on this turn of the user's, fresh context, model Opus, folder = where the user keeps the clone or a new one) or, in the CLI, a fresh general-purpose agent. Brief: the sorted list, the document number and pages, the copyright rule, and the steps of WORKFLOW.md section 9. The Coordinator itself never edits the plugin.
+5. On "issue only": open the issues (`gh issue create`) or write `PLUGIN_FEEDBACK.md`, as section 9 says, and give the user the links.
+
+Nothing from the document (source PDF, converted files, `ex/`, more than a few words of text) ever goes into the pull request or the issue.

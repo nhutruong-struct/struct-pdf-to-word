@@ -30,3 +30,7 @@ Full workflow: WORKFLOW.md in the struct-pdf-to-word plugin.
 ## (b) Deliberate normalizations awaiting the user's approval
 
 ## (c) Suspected errors in the source (noted only)
+
+## Run decisions
+
+## Lessons for the plugin
