@@ -301,7 +301,7 @@ def add_runs(par, text, size=None, bold=False, italic=False):
                 add_omath(par, m, size or BODY)
             else:
                 for t, ital, vert in tokenize_math(m):
-                    r = par.add_run(t)
+                    r = par.add_run(t, style="Math Text")
                     r.italic = ital or None
                     r.bold = b or None
                     if size:
@@ -441,6 +441,10 @@ def setup_styles(doc):
     eq.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     eq.paragraph_format.tab_stops.add_tab_stop(Emu(int(TEXT_W / 2)), WD_TAB_ALIGNMENT.CENTER)
     eq.paragraph_format.tab_stops.add_tab_stop(TEXT_W, WD_TAB_ALIGNMENT.RIGHT)
+    # character style without formatting on the runs of simple $math$ (italic letters, scripts):
+    # it lets qa/spacing.py tell a symbol from a word; the page looks the same
+    mt = st.add_style("Math Text", WD_STYLE_TYPE.CHARACTER)
+    mt.hidden = False
     fig = st.add_style("Figure", WD_STYLE_TYPE.PARAGRAPH)
     fig.base_style = n
     fig.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
