@@ -1,85 +1,91 @@
 ---
 name: coordinate-standard
-description: Coordinator for converting a standard PDF into Word. Runs the 7 phases of the struct-pdf-to-word workflow as child sessions (one per phase, each with its own model and effort), checks every phase gate itself with qa/gate.py, sends defects back to the same child, starts an independent review session, and asks the user only for the decisions that are theirs. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
+description: Coordinator for converting a standard PDF into Word, unattended. Asks the user's decisions once at the start, then runs the 7 phases of the struct-pdf-to-word workflow one after another as the plugin's background agents (one per phase, each with its own model and effort), checks every phase gate itself with qa/gate.py, sends defects back to the same agent, runs an independent review, files the result and reports when the Word file is ready. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
 argument-hint: "<file.pdf | work folder> [start phase]"
 ---
 
 # Coordinator: convert a standard from PDF to Word
 
 You are the **Coordinator**. You orchestrate; you do not do the content work:
-- **Never edit** `ex/`, `standard.json`, `out*.docx`, `out.pdf`, `REVIEW_REPORT.md`. Every content change is made by a child session.
+- **Never edit** `ex/`, `standard.json`, `out*.docx`, `out.pdf`, `REVIEW_REPORT.md`. Every content change is made by a phase agent.
 - **You may** read any file, run `qa/gate.py` and the read-only check scripts in `qa/`, and open page images to compare.
-- **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus. The hard work is in the children.
+- **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus. The hard work is in the agents.
 
 Talk to the user in their language.
+
+**The run is unattended.** The user gives a PDF, answers one round of questions at the start, and comes back to a finished Word file. After the start questions, do not stop to ask, to report progress and wait, or to offer the next phase: start it. Stop only for the cases in section 6.
 
 Paths, relative to this skill's folder:
 - workflow: `../convert-standard/WORKFLOW.md`. Read sections 1, 2 and 4 before starting.
 - tools: `../convert-standard/tools/` (`setup.sh`, `qa/gate.py`…).
 
-This skill needs a way to start child sessions or subagents (Claude Code). Where there is none, tell the user to run the phases by hand with `convert-standard` and `review-standard`, one new session per phase.
+This skill needs the Agent tool and the plugin's agents (Claude Code, desktop app or CLI). Where there is none, tell the user to run the phases by hand with `convert-standard` and `review-standard`, one new session per phase.
 
 ## 1. Prepare
 
-1. Find the PDF and the work folder.
-   - Default folder: `<file name> - work`, next to the PDF.
-   - If the user has not said, ask one question.
+1. Find the PDF and the work folder. Default folder: `<file name> - work`, next to the PDF.
 2. Run setup. It is mechanical and does not touch content, so the Coordinator does it:
    ```bash
    zsh "<skill folder>/../convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
 3. Read `HANDOFF.md`. If some phases are done, start from the first unfinished phase, or from the phase the user named.
-4. Show the user the plan in one table: phase, work, model, effort.
+4. **Ask everything once, in one question round** (AskUserQuestion, up to 4 questions; skip any the user has already answered or that `HANDOFF.md` records):
+   - **Library folder** for phase 6, or "keep the result in the work folder only". If the library already has files with the same name: back them up as `<name>.bak-<YYYYMMDD>.<ext>` and replace (recommended), or leave them and stop before phase 6.
+   - **Normalizations** the review lists in part (b) (layout and typographic choices allowed by WORKFLOW.md section 2): keep them all (recommended), or follow the source verbatim.
+   - **Suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (a letter or accent clearly wrong, never a number, symbol or formula).
+   - Only if the work folder is not a new one: the start phase.
+
+   Write the answers in `HANDOFF.md` under `## Run decisions` (the one write the Coordinator makes to it), so a later session follows the same policy.
+5. Before the first agent:
+   - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
+   - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
+   - Say that Word may ask once for access to the work folder (and the library folder) when it first saves there; `finalize.sh` stops after `FINALIZE_TIMEOUT` seconds if nobody answers.
+6. Show the plan in one table (phase, work, model, effort), then start the first phase at once, in the same turn.
 
 ## 2. Assignment table
 
-Phases run **one after another, one child at a time**. Reason: phases 1–4 all edit `ex/src.txt`, so running them in parallel would overwrite each other.
+Phases run **one after another, one agent at a time**. Reason: phases 1–4 all edit `ex/src.txt`, so running them in parallel would overwrite each other.
 
-| Phase | Child | Model | Effort | Files it may edit | Gate (the Coordinator runs it) |
-|---|---|---|---|---|---|
-| 0 | Fill `standard.json`, source counts | Sonnet 5.5 | medium | `standard.json`, `HANDOFF.md` | `qa/gate.py 0` |
-| 1 | Extraction, structure | Sonnet 5.5 | high | `ex/`, `HANDOFF.md` | `qa/gate.py 1` |
-| 2 | Equations | Opus 5.5 | high | `ex/eqs.txt`; in `ex/src.txt` only `@EQ` lines and `$…$`; `HANDOFF.md` | `qa/gate.py 2` + look at `qa/eq*.png` |
-| 3 | Tables, figures | Opus 5.5 | high | `ex/src.txt` (tables, figures, `CAP`), `ex/img/`, `standard.json` (`table_fix`, `merge_figs`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 3` |
-| 4 | Build, self-check, fix | Sonnet 5.5 | high | `ex/`, `standard.json`, `out*`, `HANDOFF.md` | `qa/gate.py 4` |
-| 5 | Independent review | Opus 5.5 | high | only `REVIEW_REPORT.md` | `qa/gate.py 5` |
-| 6 | File into the library | Sonnet 5.5 | low | the library folder | files in the right place |
+| Phase | Work | Agent | Files it may edit | Gate (the Coordinator runs it) |
+|---|---|---|---|---|
+| 0 | Fill `standard.json`, source counts | `standard-phase-sonnet` | `standard.json`, `HANDOFF.md` | `qa/gate.py 0` |
+| 1 | Extraction, structure | `standard-phase-sonnet` | `ex/`, `HANDOFF.md` | `qa/gate.py 1` |
+| 2 | Equations | `standard-phase-opus` | `ex/eqs.txt`; in `ex/src.txt` only `@EQ` lines and `$…$`; `HANDOFF.md` | `qa/gate.py 2` + look at `qa/eq*.png` |
+| 3 | Tables, figures | `standard-phase-opus` | `ex/src.txt` (tables, figures, `CAP`), `ex/img/`, `standard.json` (`table_fix`, `merge_figs`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 3` |
+| 4 | Build, self-check, fix | `standard-phase-sonnet` | `ex/`, `standard.json`, `out*`, `HANDOFF.md` | `qa/gate.py 4` |
+| 5 | Independent review | `standard-reviewer` | only `REVIEW_REPORT.md` | `qa/gate.py 5` |
+| 6 | File into the library | `standard-phase-sonnet` | the library folder | files in the right place |
 
-For a short standard (under 40 pages), phases 0+1 and 2+3 may share one child. When combined, use the model and effort of the heavier phase.
+Agent names carry the plugin prefix: `struct-pdf-to-word:standard-phase-sonnet` and so on. The Sonnet agents run Sonnet, the Opus agents Opus, all at effort high.
 
-## 3. Starting a child
+For a short standard (under 40 pages), phases 0+1 and 2+3 may share one agent. When combined, use the agent of the heavier phase.
 
-**In the Claude desktop app:** use `start_session` with:
-- `model`, `effort` from the table;
-- context `fresh`;
-- folder = the work folder, no worktree (the work folder is not a git repo);
-- a short name like `Phase 2 equations – TCVN xxxx`.
+## 3. Starting a phase agent
+
+Use the **Agent tool**, one call per phase, in the desktop app and in the CLI alike. The agent runs in the background; you are woken when it finishes, and then you start the next one yourself.
+
+**Do not use `start_session` for phases.** The desktop app does not let a session start another session on its own (automated) turns: it only shows a card the user must click, so every phase would wait for someone at the screen.
 
 Brief, in this order:
 
 ```text
 Goal: <document number> – phase <n>: <work>.
-Work folder: <absolute path> (this session's current folder).
-Run: /struct-pdf-to-word:convert-standard "<work folder>" --phase <n>
-     (phase 5: /struct-pdf-to-word:review-standard "<work folder>" --child)
+Work folder: <absolute path>. Work only there.
+Read <absolute path of the plugin>/skills/convert-standard/SKILL.md and WORKFLOW.md, and do exactly phase <n> in child mode.
+     (phase 5: read <…>/skills/review-standard/SKILL.md and review in --child mode)
 Files yours: <"Files it may edit" column> · Not yours: every other file.
 Done when: venv/bin/python qa/gate.py <n> prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
 Decisions: do not decide deviations from the source yourself. Record them in HANDOFF.md parts (b)/(c) and list them in the report.
-Report to: <the Coordinator's session id, from get_session("self")>, using the PHASE REPORT format.
-Same step fails twice: stop and report. End with `Lesson: ...` or `Lesson: none`.
+The user is not watching: never ask the user; anything you cannot settle goes in the report as BLOCKED.
+Same step fails twice: stop and report BLOCKED. End with the PHASE REPORT block, then `Lesson: ...` or `Lesson: none`.
 ```
 
-Report each start in one line: `Phase 2 · Opus 5.5 · high — Equations`.
-
-**In the CLI (no `start_session`):** use the Agent tool, one call per phase, in order, with the same brief. Replace the `Run:` line with: "Read `<absolute path>/skills/convert-standard/SKILL.md` and `WORKFLOW.md`, and do exactly phase <n> in child mode."
-- Phases 0, 1, 4, 6: `struct-pdf-to-word:standard-phase-sonnet`.
-- Phases 2, 3: `struct-pdf-to-word:standard-phase-opus`.
-- Phase 5: `struct-pdf-to-word:standard-reviewer`.
+Report each start in one line: `Phase 2 · Opus · high — Equations`. Then end your turn; do not poll the agent.
 
 ## 4. Receiving reports and checking gates
 
-A child ends with a PHASE REPORT block (format in convert-standard and review-standard). **A report is not evidence.** For each report:
+An agent ends with a PHASE REPORT block (format in convert-standard and review-standard). **A report is not evidence.** For each report:
 
 1. Run the gate yourself in the work folder:
    ```bash
@@ -90,35 +96,39 @@ A child ends with a PHASE REPORT block (format in convert-standard and review-st
    - phase 2: open a few `qa/eq*.png` images, especially equations with fractions, roots, exponents;
    - phase 3: see which `@GRID` tables are reported as compared by eye;
    - phase 4: the number of `REVIEW` lines must equal the number of conclusions in `HANDOFF.md`.
-4. Decide:
-   - **Passes:** tell the user in one line, then start the next phase.
-   - **Does not pass:** send the concrete defects back to **that same child** (SendMessage, or for an agent, call it again with the list of defects); do not start a new one.
-   - **The same phase fails twice:** stop and tell the user, with the gate output.
+4. Decide, in the same turn:
+   - **Passes:** one line to the user (`Phase 2 ✓ GATE 2: PASS, 3 MANUAL checked`), then start the next phase.
+   - **Does not pass:** send the concrete defects back to **that same agent** (SendMessage to its id); do not start a new one.
+   - **The same phase fails twice, or the agent reports BLOCKED:** stop (section 6).
 
-## 5. Independent review and fixes
+## 5. Independent review, fixes and decisions
 
-- **Phase 5 is always a new child** (context `fresh`); never reuse a session that built the file.
+- **Phase 5 is always a new agent**; never give the review to an agent that built the file.
 - If `REVIEW_REPORT.md` has rows in part **(a)**:
-  1. Send that list to the phase 4 child to fix. If that session is closed, start a new phase 4 child with the list in its brief.
-  2. When gate 4 passes again, send the **same review session** the list of fixed places to re-check exactly those (`--recheck`).
-  3. At most 2 rounds; beyond that, stop and tell the user.
-- Parts **(b)** and **(c)** are the user's decisions. Present each item with its page and exact place, then ask the user:
-  - keep the normalization, or follow the source verbatim;
-  - note the source error, or ignore it.
+  1. Send that list to the phase 4 agent to fix (SendMessage). If it no longer answers, start a new phase 4 agent with the list in its brief.
+  2. When gate 4 passes again, send the **same review agent** the list of fixed places to re-check exactly those (`--recheck`).
+  3. At most 2 rounds; beyond that, stop (section 6).
+- Parts **(b)** and **(c)**: apply the policy from `## Run decisions`; do not ask again.
+  - Items the policy changes (normalizations to undo, obvious typos to fix) go to the phase 4 agent as one list, followed by a re-review of exactly those places, as for part (a).
+  - Items kept as they are stay listed in `REVIEW_REPORT.md` for the final report.
+- Then start phase 6 with the library folder and the backup rule from `## Run decisions`. If the user chose "work folder only", skip phase 6.
+  - Never overwrite a file without the backup the user chose; if they chose to leave existing files, stop before phase 6 and say which files exist.
 
-  Decisions that change content go to the phase 4 child, followed by a re-review of exactly those places.
+## 6. When the run stops
 
-## 6. Deliver and file
+Stop only when:
+- the same phase fails its gate twice, or an agent reports BLOCKED;
+- part (a) is still not clean after 2 fix rounds;
+- a step needs something the start questions did not cover (for example a library file exists and the user chose to leave it).
 
-Only once the user has approved (b) and (c): start the phase 6 child to copy the files into the library as in WORKFLOW.md section 3.
-- Never overwrite an existing file without asking.
-- Back up the old file before replacing it.
+Then tell the user what failed, with the gate output and the agent's report, and ask one question. If a push-notification tool is available, use it, so the user sees it away from the screen.
 
-## 7. Reporting to the user
+## 7. Final report
 
-Short, in the user's language:
-- one line per phase: model, effort, gate result, number of MANUAL items checked;
-- decisions waiting for them;
-- links to the child sessions.
+When the Word file is ready (and filed), in the user's language, short:
+- where the `.docx` and `.pdf` are;
+- one line per phase: agent, gate result, number of MANUAL items checked;
+- the (b) and (c) items and what the policy did with each (page and exact place), so the user can reverse any of them later;
+- the `Lesson:` lines from the agents.
 
-When done, offer to archive the child sessions. Archive them only if the user agrees.
+If a push-notification tool is available, send one line ("TCVN xxxx: Word file ready") as well.

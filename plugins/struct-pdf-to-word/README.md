@@ -3,7 +3,7 @@
 This folder is the plugin that Claude Code and Codex install. It turns a technical standard from a text-layer PDF into a clean Word document with real equations, real tables, a cover, header and table of contents, plus a PDF exported from Word, while keeping every word, symbol and number verbatim. Every conversion goes through automatic comparison checks and an independent review session.
 
 Skills:
-- `coordinate-standard`: runs all phases through child sessions (Claude Code);
+- `coordinate-standard`: runs all phases unattended through the plugin's agents (Claude Code);
 - `convert-standard`: phases 0–4 and 6;
 - `review-standard`: phase 5, independent review.
 

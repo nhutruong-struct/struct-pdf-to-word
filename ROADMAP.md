@@ -30,4 +30,4 @@ The goal stays the same at every step: **a PDF in, a clean, standard Word docume
 
 - Windows with Microsoft Word (PowerShell/COM in place of AppleScript in `finalize.sh`, and the Windows path of `mathml2omml.xsl`).
 - A path without Microsoft Word (for example LibreOffice for TOC and PDF export, and a bundled MathML-to-OMML transform).
-- Better Codex support, including an orchestrated mode without Claude Code child sessions.
+- Better Codex support, including an orchestrated mode without Claude Code agents.
