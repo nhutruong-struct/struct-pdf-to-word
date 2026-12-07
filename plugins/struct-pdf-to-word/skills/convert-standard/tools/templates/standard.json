@@ -16,5 +16,7 @@
   "glue_split": {},
   "table_fix": {},
   "merge_figs": {},
+  "landscape_tables": [],
+  "landscape_table_pt": null,
   "gate_accept": {}
 }
