@@ -16,6 +16,7 @@ This guide covers what to contribute, the rules every change must keep, how bran
 - [Where things live](#where-things-live)
 - [Code and documentation style](#code-and-documentation-style)
 - [Adding a new pipeline](#adding-a-new-pipeline)
+- [Changelog](#changelog)
 - [Releasing](#releasing)
 - [Pull request checklist](#pull-request-checklist)
 
@@ -182,12 +183,25 @@ For example scanned PDFs. Discuss it in an issue first. The expected shape:
 - what the new pipeline cannot be sure of (low OCR confidence) becomes a `REVIEW` line, so the review still checks it;
 - new checks get an entry in `qa/gate.py`.
 
+## Changelog
+
+[`CHANGELOG.md`](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), so every release shows at a glance what is new, what improved and what was fixed. **Every pull request adds its line** under the right heading of the `## Unreleased` section at the top (create the heading if it is not there yet):
+
+| Heading | For |
+|---|---|
+| `### Added` | New features, scripts, options, checks |
+| `### Changed` | Improvements to existing behaviour; docs and workflow changes |
+| `### Fixed` | Bugs |
+| `### Removed`, `### Deprecated`, `### Security` | Only when needed |
+
+Write one bullet per change, in English, saying what changed and why, with the file or command it concerns and a measurement where there is one (for example "On TCVN 5574 the `REVIEW` lines fell from 405 to 356"). A pull request that mixes a fix and a feature gets one line under each heading. Never put a version number in the section yourself: the release does that.
+
 ## Releasing
 
 Maintainers only. Releases follow [semantic versioning](https://semver.org/): a renamed skill, a changed `src.txt` syntax, a changed `standard.json` key or a changed gate or report format is a major version.
 
 1. On a branch from `develop`, bump the version in **all three** manifests: `plugins/struct-pdf-to-word/.claude-plugin/plugin.json`, `plugins/struct-pdf-to-word/plugin.json`, and the plugin entry in `.claude-plugin/marketplace.json`. `tools/validate.py` fails if they differ.
-2. Add a `CHANGELOG.md` entry: `## X.Y.Z – YYYY-MM-DD`, what changed and why, with measurements where there are any.
+2. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z – YYYY-MM-DD`, add a one-line summary under it if the release has a theme, check that every line sits under the right heading, and start a new empty `## Unreleased` section above it.
 3. Merge that pull request into `develop`.
 4. Open the **release pull request** from `develop` into `master`, titled with the version, and merge it when CI passes.
 5. Tag the **merge commit on `master`** and push the tag:
@@ -196,10 +210,14 @@ Maintainers only. Releases follow [semantic versioning](https://semver.org/): a 
    git fetch origin && git tag vX.Y.Z origin/master && git push origin vX.Y.Z
    ```
 
-6. Create the GitHub release from the tag, with the changelog entry as notes:
+6. Create the GitHub release from the tag. Its notes are the version's `CHANGELOG.md` section **verbatim** (summary line and `###` headings, without the `## X.Y.Z` line itself), extracted rather than retyped:
 
    ```bash
-   gh release create vX.Y.Z --title vX.Y.Z --notes "<the CHANGELOG entry>"
+   awk -v v="X.Y.Z" 'index($0, "## " v " ") == 1 {f=1; next} /^## /{f=0} f' CHANGELOG.md > release-notes.md
+   ```
+
+   ```bash
+   gh release create vX.Y.Z --title vX.Y.Z --notes-file release-notes.md && rm release-notes.md
    ```
 
 Users on `@master` get the release with `claude plugin marketplace update struct-pdf-to-word`.
@@ -213,5 +231,6 @@ The [pull request template](.github/pull_request_template.md) has a short versio
 - [ ] The four rules above still hold; any new automatic content change is reported to part (b).
 - [ ] `WORKFLOW.md`, `phases/`, `reference/`, `SKILL.md` and `README.md` updated if behaviour changed.
 - [ ] Tested on a copy of a work folder or a synthetic PDF; the pull request says which (document number and pages, never the file).
-- [ ] Version and `CHANGELOG.md` updated if this is a release.
+- [ ] A line under the right heading of `## Unreleased` in `CHANGELOG.md` (`Added`, `Changed` or `Fixed`).
+- [ ] Release pull requests only: version bumped in the three manifests and `## Unreleased` renamed to the version.
 - [ ] No copyrighted document content in the diff.
