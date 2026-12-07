@@ -374,7 +374,7 @@ A | 0,15 | 198,12 | 1/8 | 0,80 | 1/9
 | `glue_split` | Glued words specific to this standard | `{"giátrị": "giá trị"}` |
 | `table_fix` | Fixes for misread table cells | |
 | `merge_figs` | Figures to merge from several pieces: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}` | |
-| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it) | Tables 4, F.10 |
+| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it; a `structure` key is "source -> docx" of one `structure.py` difference, for a heading number the user approved correcting) | Tables 4, F.10 |
 
 To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` at the top of `scripts/build.py`.
 
