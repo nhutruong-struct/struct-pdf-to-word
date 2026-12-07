@@ -6,6 +6,8 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.7.0 – 2026-12-08
+
 ### Added
 
 - Plugin icon `plugins/struct-pdf-to-word/.claude-plugin/icon.png` (1024 px PNG; source `docs/assets/icon.svg`), declared as `icon` in `.claude-plugin/plugin.json`; `claude plugin validate` no longer warns `ICON_MISSING`.
