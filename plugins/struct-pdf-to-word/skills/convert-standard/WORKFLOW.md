@@ -234,6 +234,7 @@ Gate:
 - **Tables that `tables.json` reads correctly:** use `@TABLE pPAGEtN`.
   - Fix misread cells with `table_fix` in `standard.json`, as `{"wrong text": "right text"}`.
 - **Complex tables** (multi-level merged cells, math in cells, tables `tables.json` misreads badly): retype them as an `@GRID ... @ENDGRID` block (section 5).
+- **Tables printed on landscape pages** (many columns): list their captions under `landscape_tables` in `standard.json` (section 6). On a portrait page their cells break one character per line.
 - **Empty source cells** stay empty.
 - **Figures:** `@FIG key`.
   - A figure the PDF splits into several pieces is declared under `merge_figs` in `standard.json`, then run:
@@ -325,9 +326,10 @@ After the user approves parts (b) and (c):
 | `LEGH CHÚ DẪN:` / `LEG 1 – …` | Figure legend |
 | `SYM $F$ Tải trọng` | One line of the list of symbols |
 | `TERM 3.1.1` + `TERMNAME **Name** (english), $X$` | Term |
-| `@EQ key` | Equation, LaTeX taken from `eqs.txt` |
-| `@MATH (number) LaTeX` | Display equation typed inline |
-| `@FIG key` | Figure cropped from the PDF |
+| `@EQ key` | Equation, LaTeX taken from `eqs.txt`. Options after the key: `left` or `left=<cm>` (flush left with that indent, default 1.0 cm, for an unnumbered formula the source does not centre), `pt=<size>` (smaller font for a formula wider than the line; the number keeps the body size), e.g. `@EQ p71_1 left`, `@EQ p111_2 pt=10.5` |
+| `@MATH (number) LaTeX` | Display equation typed inline. Options in brackets: `@MATH[left=0.5,pt=10.5] (n) LaTeX` |
+| `@FIG key` | Figure cropped from the PDF. `@FIG key scale=0.9` shrinks it, e.g. so that it fits under the text above instead of leaving half a page empty |
+| `@NEWPAGE` | The next paragraph, heading or table starts a new page (for example the bibliography, where the source starts a new page) |
 | `@TABLE key` | Table taken from `tables.json` |
 | `@GRID 1.6,1,1 H=1` … `@ENDGRID` | Hand-typed table |
 | `@RULE …`, `@SKIP …` | Ignored |
@@ -374,9 +376,11 @@ A | 0,15 | 198,12 | 1/8 | 0,80 | 1/9
 | `glue_split` | Glued words specific to this standard | `{"giátrị": "giá trị"}` |
 | `table_fix` | Fixes for misread table cells | |
 | `merge_figs` | Figures to merge from several pieces: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}` | |
+| `landscape_tables` | Tables the source prints on landscape pages, by caption prefix. A list item groups consecutive tables into one landscape section; each table takes its continuation captions, unit line and notes with it. The caption prefix matches whole numbers only ("Bảng 1" does not match "Bảng 10") | `["Bảng 10", ["Bảng 6", "Bảng 7"]]` (TCVN 5574:2018) |
+| `landscape_table_pt` | Font size of the landscape tables (`null`: the normal table size) | `9` (TCVN 5574:2018, 24 columns) |
 | `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it; a `structure` key is "source -> docx" of one `structure.py` difference, for a heading number the user approved correcting) | Tables 4, F.10 |
 
-To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` at the top of `scripts/build.py`.
+To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` (landscape pages: `LM_L…`) at the top of `scripts/build.py`.
 
 ---
 
