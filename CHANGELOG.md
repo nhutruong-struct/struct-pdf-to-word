@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.2 – 2026-12-07
+
+- `scripts/finalize.sh` no longer hangs when Word waits on a dialog (above all "Grant File Access" the first time it saves into a folder): after `FINALIZE_TIMEOUT` seconds (default 300) it stops with exit code 2 and says which folder to allow and what to close. An AppleEvent timeout or any other Word error ends with exit code 1 and Word's message.
+- `scripts/finalize.sh` gives Word's working copy a name unique to the run (`_f_<pid>.docx`), so two runs never close each other's document, and checks its arguments and that Word is installed.
+
 ## 2.0.3 – 2026-12-07
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
