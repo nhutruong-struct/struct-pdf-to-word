@@ -1,7 +1,7 @@
 ---
 name: review-standard
 description: Independent final review (phase 5) of a standard converted from PDF to Word with convert-standard. Compares out_f.docx and out.pdf against src.pdf word by word, formula by formula and table by table, and writes REVIEW_REPORT.md with three parts (content deviations, normalizations to approve, suspected errors in the source). Never edits the document. Use in a fresh session, not the one that built the file, when the user asks to review, check or verify a converted standard.
-argument-hint: "<work folder> [--child] [--recheck]"
+argument-hint: "<work folder> [--child] [--recheck] [--pages A-B --part K]"
 ---
 
 # Independent review of a standard converted to Word
@@ -12,14 +12,23 @@ You are an **independent** reviewer. The Word file was built by another session.
 
 Talk to the user in their language.
 
-Workflow and syntax: `../convert-standard/WORKFLOW.md` (relative to this skill's folder). Read section 2 (verbatim rules) and section 4, phases 4–5.
+Workflow and syntax: `../convert-standard/WORKFLOW.md` (relative to this skill's folder). Read sections 1–3 (phases, verbatim rules, context budget) and `../convert-standard/phases/phase-5.md`; `phases/phase-4a.md` and `phase-4b.md` describe the checks you rerun, and `reference/src-syntax.md` the `src.txt` syntax if you need it.
 
 ## Rules
 
 - **Never edit** `out_f.docx`, `out.pdf`, `ex/` or `standard.json`. Only write `REVIEW_REPORT.md`.
-- **Do not trust** the conclusions in `HANDOFF.md`. Use it to learn the source counts and the declared normalizations, then check for yourself.
+- **Do not trust** the conclusions in `HANDOFF.md` or `qa/review_conclusions.tsv`. Use them to learn the source counts and the declared normalizations, then check for yourself.
 - Every finding names the **source PDF page** and the **exact text**. Nothing vague.
 - Never dismiss a `REVIEW` line because it "looks like noise". Conclude it is noise only after looking at the source page image.
+- Look at crops, not pages: `qa/reviewsheet.py` sheets for `REVIEW` lines and your own findings, `qa/eqsheet.py` for equations, `scripts/zoom.py` for one place. Open a whole page only for the layout skim (step 8) or when a crop is not enough. Check output is in `qa/out/`: read it with `grep` or a line range.
+
+## Page range (`--pages A-B --part K`)
+
+A long standard (over about 80 pages) is reviewed by 2 or 3 reviewers at the same time, each on a range of source (PDF) pages. With `--pages A-B --part K`:
+- write **`REVIEW_REPORT.part<K>.md`**, never `REVIEW_REPORT.md` (the Coordinator merges the parts with `qa/review_merge.py`). Title line: `# Review report – <document number> – part <K>, pages <A>–<B> – <date>`. Same headings as below, `## (a)`, `## (b)`, `## (c)` included, even when a part is empty;
+- run every automatic check on the whole document (they are quick), but report and look at only what lies on pages A to B: `REVIEW` lines whose page is in the range, equations, tables and figures on those pages, and the matching pages of `out.pdf` for the layout;
+- part 1 also does step 1 (totals for the whole document) and the front matter (cover, foreword); the other parts skip them;
+- check your file with `venv/bin/python qa/gate.py 5 --part K`.
 
 ## Steps
 
@@ -39,14 +48,21 @@ Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and 
    ```bash
    venv/bin/python qa/textdiff.py out_f.docx
    ```
-   For **every** `REVIEW` line, open that region of `src.pdf` (crop an image with PyMuPDF or `scripts/zoom.py`) and of `out.pdf`, then conclude:
+   The screen shows the counts and the first lines; all `REVIEW` lines are in `qa/out/textdiff.txt`. Make the sheets:
+   ```bash
+   venv/bin/python qa/reviewsheet.py out.pdf [--pages A-B] [--prefix qa/rv<K>_]
+   ```
+   (8 places per image, source left, output right; with parts, use your own `--prefix` so parallel reviewers do not overwrite each other's sheets). For **every** `REVIEW` line, look at its place on the sheet (or a `scripts/zoom.py` crop when the sheet is not enough), then conclude:
    - "real difference": goes into (a);
    - "noise": write the concrete reason.
-4. **Spacing:**
+4. **Spacing and characters:**
    ```bash
    venv/bin/python qa/spacing.py out_f.docx
    ```
-   Must print `glued: 0`. Anything left goes into (a).
+   ```bash
+   venv/bin/python qa/charset.py out_f.docx
+   ```
+   Must print `glued: 0` and `suspects: 0`, apart from tokens listed under `gate_accept` in `standard.json` (check those on the page too). Anything left goes into (a); a look-alike letter the build replaced must be listed in (b).
 5. **Equations:**
    ```bash
    venv/bin/python qa/eqsheet.py out.pdf
@@ -96,29 +112,31 @@ Review session: <model>, effort <level>. Files: out_f.docx (<modified time>), ou
 ## Layout
 
 ## Conclusion for each REVIEW line of textdiff.py
+<one short line per id: `r1a2b3c p23 noise: <reason>` or `r4d5e6f p41 real: see (a) row 3`>
 ```
 
-Run `venv/bin/python qa/gate.py 5` to make sure the report has all 3 parts.
+Run `venv/bin/python qa/gate.py 5` (with `--part K` for a page range) to make sure the report has all 3 parts.
 
 ## Child mode (`--child`) and re-check (`--recheck`)
 
 - **`--child`** (started by the Coordinator): do all the steps above. Do not ask the user. End with this report block for the Coordinator:
   ```text
   PHASE REPORT
-  Phase: 5 – Independent review · Status: DONE | BLOCKED
-  Gate: qa/gate.py 5 → <GATE line, number of (a) rows>
+  Phase: 5 – Independent review [part K, pages A-B] · Status: DONE | BLOCKED | CONTINUE
+  Gate: qa/gate.py 5 [--part K] → <GATE line, number of (a) rows>
   (a): <count> · (b): <count> · (c): <count> · Layout: <count>
   Report: REVIEW_REPORT.md
   Lesson: <...> | none
   ```
+  Status `CONTINUE`: after about 150 turns, stop at a clean point and add `## Continue here` to your report file (what is checked, what is left); the Coordinator starts a fresh reviewer for the rest. Keep the PHASE REPORT under about 30 lines; the findings are in the report file.
 - **`--recheck`**: the Coordinator sends the list of places fixed since the last round.
   - Re-check **exactly those places** in the new `out.pdf`, and rerun the automatic checks.
-  - Update `REVIEW_REPORT.md`: mark each (a) row as fixed correctly or not, and add any new error you find.
+  - Update `REVIEW_REPORT.md` (or your part file, with `--part K`): mark each (a) row as fixed correctly or not, and add any new error you find.
   - Report again in the same format.
 
 ## When run directly (not as a child)
 
 At the end, tell the user briefly:
 - the number of items in (a), (b), (c);
-- if (a) is not zero: go back to phase 4 to fix (convert-standard), then re-review exactly the fixed places;
+- if (a) is not zero: go back to phase 4a to fix (convert-standard), then phase 4b for the `REVIEW` lines that changed (new rows in `qa/review_conclusions.tsv`), then re-review exactly the fixed places;
 - if (a) is zero and the user approves (b) and (c): go on to phase 6 to file the result.

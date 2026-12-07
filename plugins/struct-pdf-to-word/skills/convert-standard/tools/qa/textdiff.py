@@ -1,5 +1,9 @@
 """Token-level diff: source PDF prose (minus equations, figures, tables, headers) vs output docx prose.
 
+usage: textdiff.py out_f.docx [--all]
+Prints the counts and the first REVIEW lines; every REVIEW line is in qa/out/textdiff.txt
+(--all prints them all).  qa/reviewsheet.py out.pdf turns that file into crop sheets.
+
 A source line inside a rectangle of ex/rects.json is dropped when the rectangle is a figure
 (`@FIG key` or `{img key …}` in src.txt: text in a figure is part of the image).  Inside any
 other rectangle (equations, regions retyped as text) it is still compared when it reads as prose
@@ -14,6 +18,8 @@ S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import stdcfg
 CFG = stdcfg.load()
+import outfile  # full output to qa/out/textdiff.txt; --all prints it all
+outfile.capture("textdiff", lambda l: l.startswith("REVIEW"), lambda l: l.startswith("groups "))
 OUT = sys.argv[1]
 R = json.load(open(S + 'ex/rects.json'))
 src = fitz.open(S + 'src.pdf')
@@ -115,7 +121,12 @@ for a0, a1, b0, b1 in groups:
         symbols += 1
         continue
     review.append((a0, a1, b0, b1))
+# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 4b writes it in
+# front of its conclusion in HANDOFF.md, and gate.py 4b checks that every id has one.
+import hashlib
 for a0, a1, b0, b1 in review:
     ctx = ' '.join(stoks[max(0, a0 - 4):a0])
-    print(f"REVIEW p{sloc[min(a0, len(sloc)-1)]} ...{ctx} | SRC: {' '.join(stoks[a0:a1])[:200]} | OUT: {' '.join(otoks[b0:b1])[:200]}")
+    s_, o_ = ' '.join(stoks[a0:a1]), ' '.join(otoks[b0:b1])
+    rid = 'r' + hashlib.sha1(f"{a0}|{s_}|{o_}".encode()).hexdigest()[:6]
+    print(f"REVIEW p{sloc[min(a0, len(sloc)-1)]} ...{ctx} | SRC: {s_[:200]} | OUT: {o_[:200]} [{rid}]")
 print(f'groups {len(groups)}: reorder-noise {noise}, symbol-only {symbols}, to review {len(review)}')

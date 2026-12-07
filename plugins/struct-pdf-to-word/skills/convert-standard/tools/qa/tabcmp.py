@@ -1,7 +1,17 @@
+"""Table numbers: the numbers in each source table (src.pdf) against the same table in the docx.
+
+usage: tabcmp.py out_f.docx [--all] [key,key...]
+Prints the DIFF lines and a count; every line (OK and DIFF, with source pages) is in
+qa/out/tabcmp.txt (--all prints them all).  With table keys it also prints their source text.
+"""
 import os
 import fitz, re, sys, collections, unicodedata
 import docx
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
+import outfile  # full output to qa/out/tabcmp.txt; --all (or table keys) prints it all
+if len(sys.argv) > 2 and "--all" not in sys.argv:
+    sys.argv.append("--all")
+outfile.capture("tabcmp", lambda l: l.startswith("DIFF"), lambda l: l.startswith("tables:"))
 NUM = re.compile(r"\d+(?:,\d+)?")
 def nums(t):
     t = unicodedata.normalize('NFC', t)
@@ -18,6 +28,7 @@ def is_fig(pno, bb):
     bb = fitz.Rect(bb)
     return any((r & bb).get_area() > 0.5 * bb.get_area() for r in FIGR[pno] if r.intersects(bb))
 sc = collections.defaultdict(collections.Counter)
+spages = collections.defaultdict(set)   # table -> source pages (gate.py --pages)
 cur = None
 for i, p in enumerate(src):
     if i < 5: continue
@@ -35,6 +46,7 @@ for i, p in enumerate(src):
         cur = key
         txt = p.get_text(clip=fitz.Rect(tb.bbox))
         sc[key].update(nums(txt))
+        spages[key].add(i + 1)
     if caps:
         cur = caps[-1][1]
 # ---- output
@@ -52,11 +64,16 @@ for el in d.element.body.iterchildren():
     elif el.tag == W + 'tbl':
         txt = ' '.join(t.text or '' for t in el.iter(W + 't', M + 't'))
         oc[cur].update(nums(txt))
+n_ok = n_grid = 0
 for k in sorted(set(sc) | set(oc), key=str):
     a, b = sc[k], oc[k]
     miss, extra = a - b, b - a
     flag = 'OK ' if not miss and not extra else 'DIFF'
-    print(flag, k, 'src', sum(a.values()), 'out', sum(b.values()), '| missing', dict(miss), '| extra', dict(extra))
+    pages = ','.join(map(str, sorted(spages[k]))) or '-'
+    print(flag, k, 'src', sum(a.values()), 'out', sum(b.values()), '| missing', dict(miss), '| extra', dict(extra), '| pages', pages)
+    n_ok += flag == 'OK '
+    n_grid += sum(a.values()) == 0
+print(f'tables: {len(set(sc) | set(oc))}, OK {n_ok}, DIFF {len(set(sc) | set(oc)) - n_ok} (of them src 0, hand-typed @GRID: {n_grid})')
 
 if len(sys.argv) > 2:
     import json

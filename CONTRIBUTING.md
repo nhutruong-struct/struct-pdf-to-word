@@ -8,7 +8,7 @@ Thank you for helping. The goal of this project is simple to state and hard to d
 - **Report a bug** in a script, skill or install step ("Bug report" template).
 - **Propose a feature** or a new document type ("Feature request" template). For large changes (a new pipeline, OCR, Windows support), open an issue first so we can agree on the design.
 - **Improve the tools**: better extraction, new automatic checks, fewer manual steps.
-- **Improve the skills and the workflow**: clearer instructions, a lesson learned from a real conversion. After a successful conversion the Coordinator offers to open this pull request for you from the lessons it collected (WORKFLOW.md section 9).
+- **Improve the skills and the workflow**: clearer instructions, a lesson learned from a real conversion. After a successful conversion the Coordinator offers to open this pull request for you from the lessons it collected (`reference/feedback.md`).
 - **Pick an item from the [roadmap](ROADMAP.md)** or an issue labelled `good first issue` / `help wanted`.
 
 ## Copyright of source documents
@@ -71,7 +71,9 @@ Testing a change to the tools: run the workflow on a PDF you own (or a synthetic
 
 | Path | Content |
 |---|---|
-| `plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md` | The workflow: phases, verbatim rules, `src.txt` syntax, `standard.json`, lessons learned |
+| `plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md` | The workflow's entry point: phases, gate, verbatim rules, context budget |
+| `.../convert-standard/phases/phase-<N>.md` | One file per phase: what to do and its gate |
+| `.../convert-standard/reference/` | `src.txt` syntax, `standard.json`, lessons learned, setup and orchestration, feeding lessons back |
 | `plugins/struct-pdf-to-word/skills/*/SKILL.md` | Skill instructions (what the agent reads) |
 | `plugins/struct-pdf-to-word/agents/*.md` | Child agents used by the Coordinator in Claude Code |
 | `.../convert-standard/tools/scripts/` | Extraction (`extract.py`, `clean.py`), build (`build.py`), Word automation (`finalize.sh`), image helpers |
@@ -83,11 +85,12 @@ Testing a change to the tools: run the workflow on a PDF you own (or a synthetic
 
 - **Language.** Code, comments, docs, skills, commit messages and pull requests are in English. Agents reply to the user in the user's language.
 - **Vietnamese keywords in code are data.** Strings like `Bảng`, `Hình`, `Phụ lục`, `CHÚ THÍCH`, `tiếp theo`, `kết thúc` and the Vietnamese letter ranges in regular expressions match the source documents. Do not translate them.
-- **Gate output format.** `qa/gate.py` prints `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED` and ends with `GATE <n>: PASS | FAIL`. Skills and the Coordinator depend on it; keep it stable. The same goes for the `## (a)`, `## (b)`, `## (c)` headings of the reports.
+- **Gate output format.** `qa/gate.py` prints `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED` and ends with `GATE <n>: PASS | FAIL`; it runs the check scripts with `--all` and parses their full output. Skills and the Coordinator depend on it; keep it stable. The same goes for the `## (a)`, `## (b)`, `## (c)` headings of the reports.
 - **Folder names** `scripts`, `qa`, `ex`, `img` are used directly by the code.
 - **Skills** keep their `name` equal to their folder name, and a `description` that says what the skill does and when to use it.
 - **Python** 3.9+, dependencies pinned in `tools/requirements.txt`. Keep scripts runnable from the work folder with `venv/bin/python`.
-- **A lesson from a real conversion** goes into the lessons sections of `WORKFLOW.md` (7, 8, …) as one short bullet written for any document, or better, into a new automatic check or option.
+- **A lesson from a real conversion** goes into `reference/lessons.md` (under the document it came from) as one short bullet written for any document, or better, into a new automatic check or option. A rule a phase must follow goes into that phase's file.
+- **Keep agents' context small.** A new check prints its counts and first problem lines and writes the full list to `qa/out/<check>.txt` (`qa/outfile.py`); a new comparison shows crops, not whole pages; a phase reads only `WORKFLOW.md` and its own phase file.
 
 ## Adding a new pipeline (for example scanned PDFs)
 
@@ -109,6 +112,6 @@ Use semantic versioning: a renamed skill, a changed `src.txt` syntax or a change
 
 - [ ] `python3 tools/validate.py` passes.
 - [ ] The verbatim rules above still hold; any new automatic content change is reported to part (b).
-- [ ] Docs (`WORKFLOW.md`, `SKILL.md`, `README.md`) updated if behaviour changed.
+- [ ] Docs (`WORKFLOW.md`, `phases/`, `reference/`, `SKILL.md`, `README.md`) updated if behaviour changed.
 - [ ] Tested on at least one real or synthetic PDF, and the PR says which (document number and pages, never the file).
 - [ ] No copyrighted document content in the diff.

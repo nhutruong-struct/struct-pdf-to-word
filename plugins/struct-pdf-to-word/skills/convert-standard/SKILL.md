@@ -1,12 +1,12 @@
 ---
 name: convert-standard
-description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–4 and 6 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N (or as a phase agent) it runs exactly one phase for coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
-argument-hint: "<file.pdf | work folder> [--phase N]"
+description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–4 (0, 1, 2, 3a tables, 3b figures, 4a build and checks, 4b REVIEW lines) and 6 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N [--pages A-B] (or as a phase agent) it runs exactly one phase, or one page-range chunk of it, for coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
+argument-hint: "<file.pdf | work folder> [--phase N] [--pages A-B]"
 ---
 
 # Convert a standard from PDF to Word
 
-The full workflow is in `WORKFLOW.md`, next to this skill. **Read WORKFLOW.md before doing anything**: section 1 (phases), section 2 (verbatim rules), and section 4 for the current phase.
+The workflow is in `WORKFLOW.md`, next to this skill. **Before doing anything, read WORKFLOW.md sections 1–3** (phases, verbatim rules, working within the context budget) **and the current phase's file `phases/phase-<N>.md`**. Open a file in `reference/` (`src.txt` syntax, `standard.json`, lessons) only when the phase file points to it.
 
 The tools are in `tools/`, next to this skill:
 - `tools/setup.sh`
@@ -27,6 +27,14 @@ Talk to the user in their language (the source standards are usually Vietnamese)
 - Never trust text extracted from the PDF for math symbols. Always look at the source page image.
 - Every `REVIEW` line from `qa/textdiff.py` must be checked by hand on the PDF. Never dismiss one because it "looks like noise".
 
+## Working within the context budget
+
+(WORKFLOW.md section 3.)
+- Look at crops, not pages: `scripts/zoom.py`, `qa/eqsheet.py`, `qa/reviewsheet.py`. Open a whole page only when a crop is not enough.
+- Check output is in `qa/out/`; read it with `grep` or a line range, never whole. Pipe other long output through `tail` or `grep`.
+- Repeated fixes go through `scripts/sweep.py` (dry run, then `--apply --select`), not one hand edit after another.
+- After about 150 turns, stop at a clean point and write `## Continue here` in `HANDOFF.md`; a new session continues from there.
+
 ## Steps
 
 1. **Find the work folder and the phase.**
@@ -34,53 +42,60 @@ Talk to the user in their language (the source standards are usually Vietnamese)
    - The argument is a work folder, or the current folder has `HANDOFF.md`: read `HANDOFF.md` and take the first unfinished phase.
 2. **Say which model and effort to use for that phase**, per the table in section 1 of WORKFLOW.md:
    - phase 0: Sonnet 5.5 / medium;
-   - phases 1 and 4: Sonnet 5.5 / high;
-   - phases 2 and 3: Opus 5.5 / high.
+   - phases 1, 3b (figures) and 4a (build, automatic checks): Sonnet 5.5 / high;
+   - phases 2 (equations), 3a (tables) and 4b (`REVIEW` lines): Opus 5.5 / high;
+   - phase 6: Sonnet 5.5 / low.
 
-   If the session runs something else, suggest switching in one sentence, then continue with whatever the user chooses. On other agents, use the equivalent tier (strongest reasoning model for phases 2 and 3).
+   If the session runs something else, suggest switching in one sentence, then continue with whatever the user chooses. On other agents, use the equivalent tier (strongest reasoning model for phases 2, 3a and 4b).
 3. **Phase 0:** run:
    ```bash
    zsh "<skill folder>/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
-   Then follow WORKFLOW.md section 4, phase 0:
+   Then follow `phases/phase-0.md`:
    - fill in `standard.json` (foreword copied verbatim from the PDF);
    - write the source's page, equation, table and figure counts into `HANDOFF.md`.
-4. **Phases 1–4:** follow section 4 of WORKFLOW.md for that phase exactly.
+4. **Phases 1–4b:** follow `phases/phase-<N>.md` for that phase exactly.
    - Run every command inside the work folder, with `venv/bin/python`.
-   - Move on only when this phase's **gate** passes.
+   - Move on only when this phase's **gate** passes (`qa/gate.py 1`, `2`, `3a`, `3b`, `4a`, `4b`).
+   - Phase 1 already runs `spacing.py` and `charset.py` on `out.docx`: fix glued words and look-alike letters there (look-alike letters are a part (b) normalization), not in phase 4.
+   - Phase 4b: write one row per `REVIEW` line in `qa/review_conclusions.tsv` (id, page, verdict, reason), from the `qa/reviewsheet.py` sheets, as `phases/phase-4b.md` shows.
 5. **End of each phase:**
-   - update `HANDOFF.md`: status, next step, parts (a)(b)(c), the conclusion for each `REVIEW` line;
+   - update `HANDOFF.md`: status (gate result and one line of MANUAL conclusions), `## Continue here` if the phase is not finished, parts (a)(b)(c). Keep it short; bulk data stays in `qa/`;
    - tell the user the next phase and the model and effort to use;
    - recommend a **new session** for it.
 
-   Phases 0+1 and 2+3 may share a session for a short standard (under 40 pages).
-6. **After phase 4:** do not review your own work. Tell the user to open a new session with Opus 5.5 / high and run `/struct-pdf-to-word:review-standard <work folder>` (on Codex: the `review-standard` skill in a new session).
-7. **Phase 6** (only after the user has approved the review report, or, in a Coordinator run, after the review is clean and the `## Run decisions` policy has been applied): copy the files into the standards library as in WORKFLOW.md sections 3 and 4, phase 6, then run `zip -d '<file>.docx' '*/'`.
+   Phases 0+1 and 2+3 may share a session for a short standard (under 40 pages). For a long one (over about 80 pages), run phases 2, 3a, 3b and 4b in sessions of about 60 pages each (WORKFLOW.md section 1).
+6. **After phase 4b:** do not review your own work. Tell the user to open a new session with Opus 5.5 / high and run `/struct-pdf-to-word:review-standard <work folder>` (on Codex: the `review-standard` skill in a new session).
+7. **Phase 6** (only after the user has approved the review report, or, in a Coordinator run, after the review is clean and the `## Run decisions` policy has been applied): copy the files into the standards library as in `phases/phase-6.md`, then run `zip -d '<file>.docx' '*/'`.
    - Never overwrite an existing file without asking.
    - Back up the old file before replacing it.
-8. **After phase 6:** offer the user to feed this conversion's lessons back into the plugin (pull request or issue), as WORKFLOW.md section 9 says. Keep `HANDOFF.md` → `## Lessons for the plugin` up to date in every phase so the list is ready.
+8. **After phase 6:** offer the user to feed this conversion's lessons back into the plugin (pull request or issue), as `reference/feedback.md` says. Keep `HANDOFF.md` → `## Lessons for the plugin` up to date in every phase so the list is ready.
 
 ## Child mode (`--phase N`)
 
 When the Coordinator starts you with `--phase N` (or the brief says "child mode"):
-- Do **exactly phase N**, and edit only the files the brief gives you. Do not move to another phase.
+- Do **exactly phase N** (`0`, `1`, `2`, `3a`, `3b`, `4a`, `4b`, `6`), and edit only the files the brief gives you. Do not move to another phase.
+- **`Pages: A-B`** in the brief (a chunk of a long standard): work only on the equations, tables or figures on those source pages and leave the rest as it is; your gate is `qa/gate.py N --pages A-B`. If the brief says you are the last chunk, `qa/gate.py N` without `--pages` must pass too; fix what it lists, even on earlier pages.
 - Do not ask the user anything: the run is unattended and nobody may be at the screen. Record content decisions in `HANDOFF.md` parts (b)/(c) and mention them in the report; what you cannot settle is `BLOCKED`.
 - Before reporting done:
-  - run `venv/bin/python qa/gate.py N` until it prints `GATE N: PASS`;
+  - run `venv/bin/python qa/gate.py N` (with `--pages A-B` for a chunk) until it prints `GATE N: PASS`;
   - check every `MANUAL` line by eye and write the conclusion in `HANDOFF.md`.
 - A step that fails twice: stop and report `BLOCKED`.
+- After about 150 turns, or when the brief's work is too much for one agent: stop at a clean point, write `## Continue here` in `HANDOFF.md` (done, left, page reached, next step) and report `Status: CONTINUE`. The Coordinator starts a fresh agent from there.
 - End with this report block, sent to the Coordinator if the brief has `Report to`:
 
 ```text
 PHASE REPORT
-Phase: <N> – <work> · Status: DONE | BLOCKED
+Phase: <N> – <work> [pages A-B] · Status: DONE | BLOCKED | CONTINUE
 Gate: qa/gate.py <N> → <GATE line and the FAIL/MANUAL/ACCEPTED lines>
-Manual checks: <each MANUAL line: what was checked, result>
+Manual checks: <each MANUAL line: what was checked, result, in one line>
 Changed: <files edited>
 New (b): <new normalizations awaiting approval, or none> · New (c): <new suspected source errors, or none>
 Open: <remaining work / reason for BLOCKED>
 Lesson: <...> | none
 ```
+
+Keep the report under about 30 lines: counts and conclusions, not lists. Details go in files (`HANDOFF.md`, `qa/review_conclusions.tsv`, `qa/out/`) and the report names them.
 
 When the Coordinator sends defects back: fix exactly those, rerun the gate, and report again in the same format.
 

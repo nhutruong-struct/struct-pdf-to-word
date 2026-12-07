@@ -1,6 +1,7 @@
 """Missing-space check: words in the docx that are two adjacent source words glued together.
 
-usage: spacing.py out.docx      (path relative to the work folder or absolute)
+usage: spacing.py out.docx [--all]      (path relative to the work folder or absolute)
+Prints the count and the first problem lines; the full list is in qa/out/spacing.txt (--all prints it).
 Source = src.pdf words (pages after the cover, header/footer dropped); docx = every paragraph
 (body and tables), text of w:t and m:t in document order.  A docx token that is not a source
 token but equals source token i + token i+1 is reported with its source context.
@@ -38,6 +39,8 @@ S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import stdcfg
 CFG = stdcfg.load()
+import outfile  # full output to qa/out/spacing.txt; --all prints it all
+outfile.capture("spacing", lambda l: " = " in l, lambda l: l.startswith("glued:"))
 FIRST_PAGE = int(os.environ.get("FIRST_PAGE", CFG["first_body_page"]))
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
