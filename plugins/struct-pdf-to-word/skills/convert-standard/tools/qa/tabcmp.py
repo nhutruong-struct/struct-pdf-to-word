@@ -18,6 +18,7 @@ def is_fig(pno, bb):
     bb = fitz.Rect(bb)
     return any((r & bb).get_area() > 0.5 * bb.get_area() for r in FIGR[pno] if r.intersects(bb))
 sc = collections.defaultdict(collections.Counter)
+spages = collections.defaultdict(set)   # table -> source pages (gate.py --pages)
 cur = None
 for i, p in enumerate(src):
     if i < 5: continue
@@ -35,6 +36,7 @@ for i, p in enumerate(src):
         cur = key
         txt = p.get_text(clip=fitz.Rect(tb.bbox))
         sc[key].update(nums(txt))
+        spages[key].add(i + 1)
     if caps:
         cur = caps[-1][1]
 # ---- output
@@ -56,7 +58,8 @@ for k in sorted(set(sc) | set(oc), key=str):
     a, b = sc[k], oc[k]
     miss, extra = a - b, b - a
     flag = 'OK ' if not miss and not extra else 'DIFF'
-    print(flag, k, 'src', sum(a.values()), 'out', sum(b.values()), '| missing', dict(miss), '| extra', dict(extra))
+    pages = ','.join(map(str, sorted(spages[k]))) or '-'
+    print(flag, k, 'src', sum(a.values()), 'out', sum(b.values()), '| missing', dict(miss), '| extra', dict(extra), '| pages', pages)
 
 if len(sys.argv) > 2:
     import json

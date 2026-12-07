@@ -99,10 +99,14 @@ To run the phases by hand instead, one new session per phase:
 | Phase | Session | Command |
 |---|---|---|
 | 0–1 | Sonnet, high | `/struct-pdf-to-word:convert-standard "<file.pdf>"` |
-| 2–3 | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
-| 4 | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
+| 2, 3a | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
+| 3b | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
+| 4a | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
+| 4b | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
 | 5 | Opus, high | `/struct-pdf-to-word:review-standard "<work folder>"` |
-| 6 | any | `/struct-pdf-to-word:convert-standard "<work folder>"` (after approving the review) |
+| 6 | Sonnet, low | `/struct-pdf-to-word:convert-standard "<work folder>"` (after approving the review) |
+
+A standard over about 80 pages runs phases 2, 3a and 3b in sessions of about 60 pages each (`--phase 2 --pages 7-66`), and the review in 2–3 parallel parts; the Coordinator does this by itself.
 
 Each session reads and updates `HANDOFF.md` in the work folder, so it does not need the previous session's history.
 
@@ -111,14 +115,16 @@ Each session reads and updates `HANDOFF.md` in the work folder, so it does not n
 | Phase | Work | Gate |
 |---|---|---|
 | 0 | Prepare the work folder, fill in `standard.json`, count equations/tables/figures in the source | text layer present, Word present |
-| 1 | Extract text, tables, figures; clean and structure `ex/src.txt` | clause numbers and captions identical to the source |
+| 1 | Extract text, tables, figures; clean and structure `ex/src.txt` | clause numbers and captions identical to the source; no glued words, no look-alike letters from other scripts |
 | 2 | Retype every equation in LaTeX, check inline symbols | every equation compared with the source image |
-| 3 | Tables and figures | every table matches cell by cell, empty cells stay empty |
-| 4 | Build the .docx, export the PDF, run all checks | every automatic check passes, every flagged line explained |
+| 3a | Tables | every table matches cell by cell, empty cells stay empty |
+| 3b | Figures | every figure present and compared with the source |
+| 4a | Build the .docx, export the PDF, run all automatic checks, layout | every automatic check passes |
+| 4b | Judge every line the text comparison flags, against the page image | every flagged line has a conclusion |
 | 5 | Independent review in a fresh session | no content deviation left |
 | 6 | Deliver and file | user approval |
 
-Each phase has an automatic gate (`qa/gate.py <phase>`). The full workflow, the verbatim rules, the `src.txt` syntax and the lessons learned are in [`WORKFLOW.md`](plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md).
+Each phase has an automatic gate (`qa/gate.py <phase>`, with `--pages A-B` for one chunk of a long standard). The full workflow, the verbatim rules, the `src.txt` syntax and the lessons learned are in [`WORKFLOW.md`](plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md).
 
 ## Repository layout
 

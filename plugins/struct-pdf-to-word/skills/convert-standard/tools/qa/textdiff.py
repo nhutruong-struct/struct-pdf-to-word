@@ -115,7 +115,12 @@ for a0, a1, b0, b1 in groups:
         symbols += 1
         continue
     review.append((a0, a1, b0, b1))
+# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 4b writes it in
+# front of its conclusion in HANDOFF.md, and gate.py 4b checks that every id has one.
+import hashlib
 for a0, a1, b0, b1 in review:
     ctx = ' '.join(stoks[max(0, a0 - 4):a0])
-    print(f"REVIEW p{sloc[min(a0, len(sloc)-1)]} ...{ctx} | SRC: {' '.join(stoks[a0:a1])[:200]} | OUT: {' '.join(otoks[b0:b1])[:200]}")
+    s_, o_ = ' '.join(stoks[a0:a1]), ' '.join(otoks[b0:b1])
+    rid = 'r' + hashlib.sha1(f"{a0}|{s_}|{o_}".encode()).hexdigest()[:6]
+    print(f"REVIEW p{sloc[min(a0, len(sloc)-1)]} ...{ctx} | SRC: {s_[:200]} | OUT: {o_[:200]} [{rid}]")
 print(f'groups {len(groups)}: reorder-noise {noise}, symbol-only {symbols}, to review {len(review)}')

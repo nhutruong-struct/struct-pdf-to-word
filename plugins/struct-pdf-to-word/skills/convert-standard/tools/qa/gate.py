@@ -1,6 +1,11 @@
 """Phase gate: objective checks a coordinator (or the phase itself) runs before the next phase.
 
-usage: venv/bin/python qa/gate.py <phase 0-5>
+usage: venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K]
+phase: 0, 1, 2, 3a (tables), 3b (figures), 3 (= 3a + 3b), 4a (build, automatic checks, layout),
+4b (every textdiff.py REVIEW line concluded in HANDOFF.md), 4 (= 4a + 4b), 5.
+--pages A-B (phases 2, 3, 3a, 3b): check only what lies on source pages A to B, for one chunk of a
+long document; the last chunk runs the gate without --pages.
+--part K (phase 5): check REVIEW_REPORT.part<K>.md, written by the reviewer of one page range.
 Uses out.docx (phase 1), out_f.docx + out.pdf (phases 2-4), REVIEW_REPORT.md (phase 5).
 Every line is CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED <detail>; the last line is GATE <n>: PASS | FAIL.
 MANUAL items do not fail the gate but must be checked by eye and reported.
@@ -39,6 +44,7 @@ def need(name):
 
 
 def eqnums(pdf, first):
+    """[(equation number, page)] of the numbers printed at the right edge of the text."""
     import fitz
     out = []
     for i, p in enumerate(fitz.open(pdf)):
@@ -56,8 +62,25 @@ def eqnums(pdf, first):
                 # a "(400)" inside a table cell is cell content, not an equation number
                 if any(r.contains(fitz.Rect(l["bbox"])) for r in tabs):
                     continue
-                out.append(m.group(1))
+                out.append((m.group(1), i + 1))
     return out
+
+
+PAGES = None   # (first, last) source page from --pages
+
+
+def in_pages(p):
+    return PAGES is None or PAGES[0] <= p <= PAGES[1]
+
+
+def key_page(key):
+    """Source page of an extraction key such as p28_2 or p45t1 (None if it has none)."""
+    m = re.match(r"p(\d+)[_t]", key)
+    return int(m.group(1)) if m else None
+
+
+def where():
+    return f" (source pages {PAGES[0]}-{PAGES[1]})" if PAGES else ""
 
 
 def gate_structure(docx):
@@ -85,46 +108,75 @@ def gate_structure(docx):
         check(f"structure {kind}", "PASS" if ok else "FAIL", detail)
 
 
-def gate_equations():
+def gate_equations(manual=True):
     if not (need("out.pdf") and need("ex/eqs.txt") and need("ex/src.txt")):
         return
-    a = eqnums(path("src.pdf"), int(CFG["first_body_page"]))
-    b = eqnums(path("out.pdf"), 1)
-    ok = a == b
-    detail = f"source {len(a)}, docx {len(b)}"
+    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"])) if in_pages(p)]
+    b = [n for n, _ in eqnums(path("out.pdf"), 1)]
+    if PAGES is None:
+        ok = a == b
+        detail = f"source {len(a)}, docx {len(b)}"
+    else:   # this chunk's numbers appear in the docx, in order and together
+        ok = not a or any(b[i:i + len(a)] == a for i in range(len(b) - len(a) + 1))
+        detail = f"source {len(a)}{where()}, found in order in the docx: {'yes' if ok else 'no'}"
     if not ok:
-        detail += f"; missing {[x for x in a if x not in b]}, extra {[x for x in b if x not in a]}"
+        detail += f"; missing {[x for x in a if x not in b]}"
+        if PAGES is None:
+            detail += f", extra {[x for x in b if x not in a]}"
     check("equation numbers", "PASS" if ok else "FAIL", detail)
     keys = {l.split("|")[0].strip() for l in open(path("ex/eqs.txt"), encoding="utf-8") if l.strip()}
     used = re.findall(r"^@EQ (\S+)", open(path("ex/src.txt"), encoding="utf-8").read(), re.M)
+    used = [k for k in used if key_page(k) is None or in_pages(key_page(k))]
     miss = [k for k in used if k not in keys]
     check("@EQ keys in eqs.txt", "PASS" if not miss else "FAIL", f"{len(used)} used" + (f"; missing {miss}" if miss else ""))
-    check("equation images", "MANUAL", "run qa/eqsheet.py out.pdf and compare every qa/eq*.png")
+    if manual:
+        check("equation images", "MANUAL", "run qa/eqsheet.py out.pdf and compare every qa/eq*.png" + where())
 
 
-def gate_tables():
+def gate_tables(manual=True):
     if not need("out_f.docx"):
         return
     rc, out = run("qa/tabcmp.py", "out_f.docx")
     lines = [l for l in out.splitlines() if l.startswith(("OK", "DIFF"))]
+    if PAGES is not None:   # a table with no source page (src 0) cannot be placed: keep it
+        pg = lambda l: [int(x) for x in re.findall(r"\d+", l.rpartition("| pages")[2])]
+        lines = [l for l in lines if not pg(l) or any(in_pages(p) for p in pg(l))]
     accept = CFG.get("gate_accept", {}).get("table numbers", {})
     bad = [l for l in lines if l.startswith("DIFF") and not re.search(r"\bsrc 0\b", l) and l.split()[1] not in accept]
     for l in lines:
         if l.startswith("DIFF") and l.split()[1] in accept:
             check(f"table {l.split()[1]}", "ACCEPTED", accept[l.split()[1]])
-    manual = [l.split()[1] for l in lines if re.search(r"\bsrc 0\b", l)]
+    grid = [l.split()[1] for l in lines if re.search(r"\bsrc 0\b", l)]
     ok_n = sum(l.startswith("OK") for l in lines)
-    check("table numbers", "PASS" if not bad and lines else "FAIL",
-          f"{ok_n} OK" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
-    if manual:
-        check("hand-typed tables (@GRID)", "MANUAL", "compare cell by cell: " + ", ".join(manual))
-    check("empty cells and dashes", "MANUAL", "empty cells of the source stay empty in every table")
-
-
-def gate_text():
-    if not need("out_f.docx"):
+    check("table numbers", "PASS" if not bad and (lines or PAGES) else "FAIL",
+          f"{ok_n} OK{where()}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+    if not manual:
         return
-    rc, out = run("qa/spacing.py", "out_f.docx")
+    if grid:
+        check("hand-typed tables (@GRID)", "MANUAL", "compare cell by cell: " + ", ".join(grid))
+    check("empty cells and dashes", "MANUAL", "empty cells of the source stay empty in every table" + where())
+
+
+TOKEN = r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
+
+
+def gate_figures(manual=True):
+    """Every @FIG / {img} key has its picture in ex/img; the crops themselves are checked by eye."""
+    if not need("ex/src.txt"):
+        return
+    s = open(path("ex/src.txt"), encoding="utf-8").read()
+    keys = re.findall(r"^@FIG (\S+)", s, re.M) + re.findall(r"\{img (\S+)", s)
+    keys = [k for k in keys if key_page(k) is None or in_pages(key_page(k))]
+    miss = [k for k in keys if not os.path.exists(path(f"ex/img/{k}.png"))]
+    check("figure images", "PASS" if not miss else "FAIL",
+          f"{len(keys)} figures{where()}" + (f"; missing ex/img/ for {miss}" if miss else ""))
+    if manual:
+        check("figures", "MANUAL", "side by side with the source: no piece missing, nothing cropped short, "
+              "sub-captions and legends in place" + where())
+
+
+def gate_spacing(docx):
+    rc, out = run("qa/spacing.py", docx)
     m = re.search(r"glued: (\d+)", out)
     if not m:
         check("spacing", "FAIL", out.strip()[-300:])
@@ -132,7 +184,7 @@ def gate_text():
         accept = CFG.get("gate_accept", {}).get("spacing", {})
         bad = []
         for l in out.splitlines():
-            t = re.match(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s+= """, l)
+            t = re.match(TOKEN + r"\s+= ", l)
             if not t:
                 continue
             tok = ast.literal_eval(t.group(1))
@@ -142,10 +194,47 @@ def gate_text():
                 bad.append(l)
         check("spacing", "PASS" if not bad else "FAIL",
               f"glued: {len(bad)}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+
+
+def gate_charset(docx):
+    """Letters of other scripts inside words, invisible and private-use characters (qa/charset.py)."""
+    rc, out = run("qa/charset.py", docx)
+    if not re.search(r"suspects: \d+", out):
+        check("charset", "FAIL", out.strip()[-300:])
+        return
+    accept = CFG.get("gate_accept", {}).get("charset", {})
+    bad = []
+    for l in out.splitlines():
+        t = re.match(TOKEN + r"\s+\[", l)
+        if not t:
+            continue
+        tok = ast.literal_eval(t.group(1))
+        if tok in accept:
+            check(f"charset {tok!r}", "ACCEPTED", accept[tok])
+        else:
+            bad.append(l)
+    check("charset", "PASS" if not bad else "FAIL",
+          f"suspects: {len(bad)}" + ("\n" + "\n".join(bad)[:1500] if bad else ""))
+
+
+def gate_review_lines():
+    """Phase 4b: every REVIEW line of textdiff.py has its id in the HANDOFF.md conclusions."""
+    if not (need("out_f.docx") and need("HANDOFF.md")):
+        return
     rc, out = run("qa/textdiff.py", "out_f.docx")
-    n = len([l for l in out.splitlines() if l.startswith("REVIEW")])
+    lines = [l for l in out.splitlines() if l.startswith("REVIEW")]
+    if not re.search(r"groups \d+", out):
+        check("textdiff REVIEW lines", "FAIL", out.strip()[-300:])
+        return
+    # the ids are unique hashes, so they are looked up in the whole file (headings may be translated)
+    done = set(re.findall(r"\br[0-9a-f]{6}\b", open(path("HANDOFF.md"), encoding="utf-8").read()))
+    ids = lambda l: re.findall(r"\[(r[0-9a-f]{6})\]$", l)
+    open_ = [l for l in lines if not set(ids(l)) & done]
     m = re.search(r"groups .*", out)
-    check("textdiff REVIEW lines", "MANUAL", f"{n} lines, each needs a conclusion in HANDOFF.md ({m.group(0) if m else ''})")
+    detail = f"{len(lines)} lines ({m.group(0)}), {len(lines) - len(open_)} concluded in HANDOFF.md"
+    if open_:
+        detail += f"; {len(open_)} without a conclusion:\n" + "\n".join(open_)[:1500]
+    check("textdiff REVIEW lines", "PASS" if not open_ else "FAIL", detail)
 
 
 def gate_page_geometry():
@@ -194,8 +283,26 @@ def stale():
             check(f"{f} up to date", "FAIL", "older than ex/ or standard.json: rebuild and finalize")
 
 
-phase = int(sys.argv[1])
-if phase == 0:
+def gate_report(name):
+    if need(name):
+        s = open(path(name), encoding="utf-8").read()
+        heads = [h for h in ("## (a)", "## (b)", "## (c)") if h not in s]
+        check("report sections", "PASS" if not heads else "FAIL", ("missing " + ", ".join(heads)) if heads else "")
+        part = re.split(r"^## ", s, flags=re.M)
+        a = next((p for p in part if p.startswith("(a)")), "")
+        rows = [l for l in a.splitlines() if re.match(r"\|\s*\d+\s*\|", l)]
+        check("(a) content deviations", "PASS" if not rows else "FAIL", f"{len(rows)} rows")
+
+
+args = sys.argv[1:]
+phase = args[0] if args else ""
+opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
+if opt("--pages"):
+    m = re.fullmatch(r"(\d+)-(\d+)", opt("--pages"))
+    if not m or phase not in ("2", "3", "3a", "3b"):
+        sys.exit("--pages A-B is for phases 2, 3, 3a, 3b")
+    PAGES = (int(m.group(1)), int(m.group(2)))
+if phase == "0":
     need("src.pdf")
     placeholders = [k for k in ("code", "file_stem", "cover_title", "cover_place_year")
                     if not CFG.get(k) or "xxxx" in str(CFG.get(k)) or "yyyy" in str(CFG.get(k))]
@@ -210,24 +317,31 @@ if phase == 0:
     check("Microsoft Word", "PASS" if os.path.exists(xsl) else "FAIL", "" if os.path.exists(xsl) else xsl)
     if os.path.exists(path("src.pdf")):
         gate_page_geometry()
-elif phase == 1:
+elif phase == "1":
     gate_structure("out.docx")
-elif phase == 2:
+    if os.path.exists(path("out.docx")):   # lost spaces and look-alike letters, before phases 2-4 build on them
+        gate_spacing("out.docx")
+        gate_charset("out.docx")
+elif phase == "2":
     stale(); gate_structure("out_f.docx"); gate_equations()
-elif phase == 3:
-    stale(); gate_structure("out_f.docx"); gate_equations(); gate_tables()
-elif phase == 4:
-    stale(); gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_text()
-    check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
-elif phase == 5:
-    if need("REVIEW_REPORT.md"):
-        s = open(path("REVIEW_REPORT.md"), encoding="utf-8").read()
-        heads = [h for h in ("## (a)", "## (b)", "## (c)") if h not in s]
-        check("report sections", "PASS" if not heads else "FAIL", ("missing " + ", ".join(heads)) if heads else "")
-        part = re.split(r"^## ", s, flags=re.M)
-        a = next((p for p in part if p.startswith("(a)")), "")
-        rows = [l for l in a.splitlines() if re.match(r"\|\s*\d+\s*\|", l)]
-        check("(a) content deviations", "PASS" if not rows else "FAIL", f"{len(rows)} rows")
+elif phase == "3a":
+    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables()
+elif phase == "3b":
+    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables(manual=False); gate_figures()
+elif phase == "3":
+    stale(); gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures()
+elif phase in ("4", "4a", "4b"):
+    stale()
+    if phase != "4b":
+        gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures(manual=False)
+        if need("out_f.docx"):
+            gate_spacing("out_f.docx"); gate_charset("out_f.docx")
+        check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
+    if phase != "4a":
+        gate_review_lines()
+elif phase == "5":
+    k = opt("--part")
+    gate_report(f"REVIEW_REPORT.part{k}.md" if k else "REVIEW_REPORT.md")
 else:
-    sys.exit("phase must be 0-5")
+    sys.exit("phase must be 0, 1, 2, 3, 3a, 3b, 4, 4a, 4b or 5")
 print(f"GATE {phase}: {'FAIL' if 'FAIL' in results else 'PASS'}")
