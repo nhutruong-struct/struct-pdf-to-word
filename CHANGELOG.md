@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.1.1 – 2026-12-07
+
+- `qa/eqsheet.py` skips `#` comment lines in `eqs.txt` (they stopped it with a `KeyError`) and splits a line only at its first two `|`, so the LaTeX may contain `|`.
+- `qa/eqsheet.py` crops unnumbered equations from the output correctly. It takes the display equations in `src.txt` order (`@MATH` lines included) and picks, between the neighbouring numbered equations, the formula block whose letters best match the LaTeX. Before, every unnumbered equation got the same wrong crop.
+- `qa/eqsheet.py` searches numbered equations forward from the previous one and prefers a line that is only the number, so a reference such as "theo (12)" at the end of a text line is not taken for equation (12). It reads each page once (about 5 s instead of several minutes for 170 pages).
+- A key missing from `rects.json` or an equation not found in the output no longer stops the script: it gets a red strip in the sheet and is listed at the end.
+
 ## 2.0.3 – 2026-12-07
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
