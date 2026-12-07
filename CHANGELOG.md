@@ -2,6 +2,18 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.5.0 – 2026-12-07
+
+Phases split by the model that fits each half, earlier character checks, and page-range chunks for long standards. From the review of the TCVN 5574:2018 run: phase 4 passed its gate but the review still found 33 content deviations, 228 Cyrillic "В" stayed from phase 1 to phase 5, and one agent held 170 pages of equations or tables.
+
+- **Phase 3 is split** into 3a tables (`standard-phase-opus`, high) and 3b figures (`standard-phase-sonnet`, high: `@FIG`, `merge_figs`, `scale=`). `qa/gate.py 3a` checks tables, `3b` checks that every `@FIG` / `{img}` key has its image in `ex/img/` (plus the table numbers again, without their MANUAL lines); `3` runs both.
+- **Phase 4 is split** into 4a build, automatic checks, fixes and layout (`standard-phase-sonnet`, high) and 4b, concluding every `textdiff.py` `REVIEW` line against the source page image (`standard-phase-opus`, high). `textdiff.py` ends each `REVIEW` line with an id (`[r1a2b3c]`); `qa/gate.py 4b` fails until every id has a conclusion in `HANDOFF.md`. `gate.py 4a` is everything else; `gate.py 4` runs both (before, the `REVIEW` lines were only a MANUAL line, so gate 4 now fails while a conclusion is missing). Review findings in part (a) go to 4a to fix, then 4b for the `REVIEW` lines that changed.
+- **New `qa/charset.py`**: reports letters from another script inside words (Cyrillic look-alikes such as `В25`, `°С`, a lone `М`; Greek letters inside Latin or Vietnamese words in text), and control, format or private-use characters, with the source pages of each token. Reads a .docx or a text file (`ex/src.txt`, `ex/draft.md`). Real Cyrillic words, Greek letters alone or in math are not reported. `gate_accept` key `charset` accepts tokens checked by eye.
+- **Gate 1 checks more:** besides the structure, `qa/gate.py 1` runs `spacing.py` and `charset.py` on `out.docx`, so glued words and look-alike letters are fixed before phases 2–4 build on them. On a phase-1 build of TCVN 5574 it reports 230 Cyrillic letters in 26 tokens.
+- **Long standards (over about 80 pages):** the Coordinator runs phases 2, 3a and 3b as consecutive agents of about 60 source pages each, with `qa/gate.py <phase> --pages A-B` per chunk and the full gate after the last one, and phase 5 as 2–3 reviewer agents in parallel, each writing `REVIEW_REPORT.part<k>.md` (`review-standard --pages A-B --part k`, checked by `gate.py 5 --part k`). New `qa/review_merge.py` merges the parts into `REVIEW_REPORT.md`, renumbering the rows of (a), (b), (c), so `gate.py 5` works as before. `tabcmp.py` ends each line with the table's source pages.
+- **Per-phase model and effort:** the Coordinator passes `model` and `effort` on every Agent call: 0 Sonnet medium, 1 Sonnet high, 2 Opus high, 3a Opus high, 3b Sonnet high, 4a Sonnet high, 4b Opus high, 5 Opus high, 6 Sonnet low. Before, every agent ran at the effort high of its definition.
+- `WORKFLOW.md`, the three skills, the agents, the `HANDOFF.md` template (phase rows 3a/3b/4a/4b, conclusions by id) and the README follow the new phases.
+
 ## 2.4.0 – 2026-12-07
 
 - After a successful conversion, the Coordinator offers to feed what tripped the run back into the plugin: it collects the agents' `Lesson:` lines, failed gates, `gate_accept` entries and patch scripts in `ex/` in `HANDOFF.md` → `## Lessons for the plugin` during the run, sorts them at the end (tool defect, missing option, workflow lesson, one-off) and asks once whether to open a pull request, an issue, or nothing. The pull request runs as a separate session (or agent) in a clone or fork of the repository; the Coordinator never edits the plugin itself.

@@ -1,6 +1,6 @@
 ---
 name: coordinate-standard
-description: Coordinator for converting a standard PDF into Word, unattended. Asks the user's decisions once at the start, then runs the 7 phases of the struct-pdf-to-word workflow one after another as the plugin's background agents (one per phase, each with its own model and effort), checks every phase gate itself with qa/gate.py, sends defects back to the same agent, runs an independent review, files the result and reports when the Word file is ready. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
+description: Coordinator for converting a standard PDF into Word, unattended. Asks the user's decisions once at the start, then runs the phases of the struct-pdf-to-word workflow (0, 1, 2, 3a, 3b, 4a, 4b, 5, 6) one after another as the plugin's background agents (one per phase or page-range chunk, each with the model and effort the workflow sets), checks every phase gate itself with qa/gate.py, sends defects back to the same agent, runs an independent review, files the result and reports when the Word file is ready. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
 argument-hint: "<file.pdf | work folder> [start phase]"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "<file.pdf | work folder> [start phase]"
 
 You are the **Coordinator**. You orchestrate; you do not do the content work:
 - **Never edit** `ex/`, `standard.json`, `out*.docx`, `out.pdf`, `REVIEW_REPORT.md`. Every content change is made by a phase agent.
-- **You may** read any file, run `qa/gate.py` and the read-only check scripts in `qa/`, and open page images to compare.
+- **You may** read any file, run `qa/gate.py` and the read-only check scripts in `qa/`, open page images to compare, and run `qa/review_merge.py` (a mechanical merge of the reviewers' part files into `REVIEW_REPORT.md`; it changes no finding).
 - **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus. The hard work is in the agents.
 
 Talk to the user in their language.
@@ -40,25 +40,41 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
    - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
    - Say that Word may ask once for access to the work folder (and the library folder) when it first saves there; `finalize.sh` stops after `FINALIZE_TIMEOUT` seconds if nobody answers.
-6. Show the plan in one table (phase, work, model, effort), then start the first phase at once, in the same turn.
+6. Count the source pages. Over about 80 pages, plan the page-range chunks of section 2.1. Show the plan in one table (phase or chunk, work, model, effort), then start the first phase at once, in the same turn.
 
 ## 2. Assignment table
 
-Phases run **one after another, one agent at a time**. Reason: phases 1–4 all edit `ex/src.txt`, so running them in parallel would overwrite each other.
+Phases run **one after another, one agent at a time**. Reason: phases 1–4 all edit `ex/src.txt`, so running them in parallel would overwrite each other. The only exception is the read-only review parts of phase 5 (section 2.1).
 
-| Phase | Work | Agent | Files it may edit | Gate (the Coordinator runs it) |
-|---|---|---|---|---|
-| 0 | Fill `standard.json`, source counts | `standard-phase-sonnet` | `standard.json`, `HANDOFF.md` | `qa/gate.py 0` |
-| 1 | Extraction, structure | `standard-phase-sonnet` | `ex/`, `HANDOFF.md` | `qa/gate.py 1` |
-| 2 | Equations | `standard-phase-opus` | `ex/eqs.txt`; in `ex/src.txt` only `@EQ` lines and `$…$`; `HANDOFF.md` | `qa/gate.py 2` + look at `qa/eq*.png` |
-| 3 | Tables, figures | `standard-phase-opus` | `ex/src.txt` (tables, figures, `CAP`), `ex/img/`, `standard.json` (`table_fix`, `merge_figs`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 3` |
-| 4 | Build, self-check, fix | `standard-phase-sonnet` | `ex/`, `standard.json`, `out*`, `HANDOFF.md` | `qa/gate.py 4` |
-| 5 | Independent review | `standard-reviewer` | only `REVIEW_REPORT.md` | `qa/gate.py 5` |
-| 6 | File into the library | `standard-phase-sonnet` | the library folder | files in the right place |
+| Phase | Work | Agent | `model` | `effort` | Files it may edit | Gate (the Coordinator runs it) |
+|---|---|---|---|---|---|---|
+| 0 | Fill `standard.json`, source counts | `standard-phase-sonnet` | `sonnet` | `medium` | `standard.json`, `HANDOFF.md` | `qa/gate.py 0` |
+| 1 | Extraction, structure, glued words, look-alike letters | `standard-phase-sonnet` | `sonnet` | `high` | `ex/`, `standard.json` (`glue_split`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 1` |
+| 2 | Equations | `standard-phase-opus` | `opus` | `high` | `ex/eqs.txt`; in `ex/src.txt` only `@EQ` lines and `$…$`; `HANDOFF.md` | `qa/gate.py 2` + look at `qa/eq*.png` |
+| 3a | Tables | `standard-phase-opus` | `opus` | `high` | `ex/src.txt` (tables, table `CAP`), `ex/tables.json`, `standard.json` (`table_fix`, `landscape_tables`, `landscape_table_pt`, `gate_accept`), `HANDOFF.md` | `qa/gate.py 3a` |
+| 3b | Figures | `standard-phase-sonnet` | `sonnet` | `high` | `ex/src.txt` (`@FIG`, figure `CAP`, `LEGH`/`LEG`), `ex/img/`, `ex/rects.json`, `standard.json` (`merge_figs`), `HANDOFF.md` | `qa/gate.py 3b` |
+| 4a | Build, automatic checks, fix, layout | `standard-phase-sonnet` | `sonnet` | `high` | `ex/`, `standard.json`, `out*`, `HANDOFF.md` | `qa/gate.py 4a` |
+| 4b | Conclude every `textdiff.py` `REVIEW` line against the page image | `standard-phase-opus` | `opus` | `high` | `ex/src.txt` (only to fix a real difference, verbatim from the page image), `out*` (rebuild), `HANDOFF.md` | `qa/gate.py 4b` |
+| 5 | Independent review | `standard-reviewer` | `opus` | `high` | only `REVIEW_REPORT.md` (or its part file) | `qa/gate.py 5` |
+| 6 | File into the library | `standard-phase-sonnet` | `sonnet` | `low` | the library folder | files in the right place |
 
-Agent names carry the plugin prefix: `struct-pdf-to-word:standard-phase-sonnet` and so on. The Sonnet agents run Sonnet, the Opus agents Opus, all at effort high.
+Agent names carry the plugin prefix: `struct-pdf-to-word:standard-phase-sonnet` and so on.
 
-For a short standard (under 40 pages), phases 0+1 and 2+3 may share one agent. When combined, use the agent of the heavier phase.
+**Pass `model` and `effort` on every Agent call, exactly as in the table.** This skill asks for it explicitly: the Agent tool sets effort only when a skill says so, and without it every agent runs at the effort in its definition (high), so phase 0 and phase 6 would spend far more than they need. A fix round sent back with SendMessage keeps the agent's model and effort; a new agent for the same phase gets them again from the table.
+
+For a short standard (under 40 pages), phases 0+1 and 2+3a+3b may share one agent. When combined, use the agent, model and effort of the heaviest phase (Opus, high for 2+3).
+
+### 2.1 Long standards: page-range chunks
+
+Over about 80 source pages, one agent holding every equation or every table of the document loses details to context compaction. Split by source page range (PDF pages, from `first_body_page` to the last page), about 60 pages per chunk, cut at a clause or appendix boundary near that size:
+
+- **Phases 2, 3a and 3b** run as consecutive agents, one per chunk, each with the same model and effort as its phase. They stay sequential, because they all edit `ex/src.txt`: start chunk k+1 only after chunk k passed its gate.
+  - Brief: add `Pages: A-B. Work only on equations/tables/figures on these source pages; leave the others as they are.`
+  - Gate of each chunk: `qa/gate.py <phase> --pages A-B`. The **last** chunk must also pass `qa/gate.py <phase>` without `--pages`; send the failures it lists to that last agent (they may lie in earlier chunks).
+- **Phase 5** runs 2 or 3 reviewer agents **at the same time** (they only read), one per page range, started in the same turn.
+  - Brief: add `Pages: A-B · Part: k` and `--pages A-B --part k`; each writes `REVIEW_REPORT.part<k>.md`. Part 1 also does the whole-document totals (equations, tables, figures, pages) and the front matter.
+  - Gate of each part: `qa/gate.py 5 --part k`. When all parts pass their heading check, run `venv/bin/python qa/review_merge.py`, then `qa/gate.py 5` on the merged `REVIEW_REPORT.md`.
+- Phases 0, 1, 4a, 4b and 6 run as one agent each, whatever the length.
 
 ## 3. Starting a phase agent
 
@@ -73,15 +89,18 @@ Goal: <document number> – phase <n>: <work>.
 Work folder: <absolute path>. Work only there.
 Read <absolute path of the plugin>/skills/convert-standard/SKILL.md and WORKFLOW.md, and do exactly phase <n> in child mode.
      (phase 5: read <…>/skills/review-standard/SKILL.md and review in --child mode)
+Pages: <A-B, for a chunk (section 2.1); omit otherwise> · Part: <k, phase 5 parts only>
 Files yours: <"Files it may edit" column> · Not yours: every other file.
-Done when: venv/bin/python qa/gate.py <n> prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
+Done when: venv/bin/python qa/gate.py <n> [--pages A-B | --part k] prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
 Decisions: do not decide deviations from the source yourself. Record them in HANDOFF.md parts (b)/(c) and list them in the report.
 The user is not watching: never ask the user; anything you cannot settle goes in the report as BLOCKED.
 Same step fails twice: stop and report BLOCKED. End with the PHASE REPORT block, then `Lesson: ...` or `Lesson: none`.
 ```
 
-Report each start in one line: `Phase 2 · Opus · high — Equations`. Then end your turn; do not poll the agent.
+Call the Agent tool with `subagent_type` = the agent, `model` and `effort` from the table, `run_in_background` true where the tool has it, and the brief as `prompt`.
+
+Report each start in one line: `Phase 2 · Opus · high — Equations` (a chunk: `Phase 2 (pages 61–120) · Opus · high — Equations`). Then end your turn; do not poll the agent.
 
 ## 4. Receiving reports and checking gates
 
@@ -94,8 +113,9 @@ An agent ends with a PHASE REPORT block (format in convert-standard and review-s
 2. Read `HANDOFF.md`: is the status updated, are there new (b)/(c) items, are the MANUAL lines concluded?
 3. Extra checks per phase:
    - phase 2: open a few `qa/eq*.png` images, especially equations with fractions, roots, exponents;
-   - phase 3: see which `@GRID` tables are reported as compared by eye;
-   - phase 4: the number of `REVIEW` lines must equal the number of conclusions in `HANDOFF.md`.
+   - phase 3a: see which `@GRID` tables are reported as compared by eye;
+   - phase 3b: open a few figures side by side with the source, especially merged ones;
+   - phase 4b: gate 4b already checks that every `REVIEW` id has a conclusion; read a sample of "noise" conclusions and check that each gives a concrete reason.
 4. Decide, in the same turn:
    - **Passes:** one line to the user (`Phase 2 ✓ GATE 2: PASS, 3 MANUAL checked`), then start the next phase.
    - **Does not pass:** send the concrete defects back to **that same agent** (SendMessage to its id); do not start a new one.
@@ -105,11 +125,12 @@ An agent ends with a PHASE REPORT block (format in convert-standard and review-s
 
 - **Phase 5 is always a new agent**; never give the review to an agent that built the file.
 - If `REVIEW_REPORT.md` has rows in part **(a)**:
-  1. Send that list to the phase 4 agent to fix (SendMessage). If it no longer answers, start a new phase 4 agent with the list in its brief.
-  2. When gate 4 passes again, send the **same review agent** the list of fixed places to re-check exactly those (`--recheck`).
-  3. At most 2 rounds; beyond that, stop (section 6).
+  1. Send that list to the **phase 4a** agent to fix (SendMessage). If it no longer answers, start a new phase 4a agent (Sonnet, high) with the list in its brief.
+  2. When gate 4a passes again, run gate 4b. Fixes change some `REVIEW` lines; if it fails, send the new lines to the **phase 4b** agent (or a new one, Opus, high) to conclude, until gate 4b passes.
+  3. Then send the **same review agent** the list of fixed places to re-check exactly those (`--recheck`). With parts: send each place to the reviewer whose range holds it, then run `qa/review_merge.py` again.
+  4. At most 2 rounds; beyond that, stop (section 6).
 - Parts **(b)** and **(c)**: apply the policy from `## Run decisions`; do not ask again.
-  - Items the policy changes (normalizations to undo, obvious typos to fix) go to the phase 4 agent as one list, followed by a re-review of exactly those places, as for part (a).
+  - Items the policy changes (normalizations to undo, obvious typos to fix) go to the phase 4a agent as one list, followed by gate 4b and a re-review of exactly those places, as for part (a).
   - Items kept as they are stay listed in `REVIEW_REPORT.md` for the final report.
 - Then start phase 6 with the library folder and the backup rule from `## Run decisions`. If the user chose "work folder only", skip phase 6.
   - Never overwrite a file without the backup the user chose; if they chose to leave existing files, stop before phase 6 and say which files exist.
@@ -127,7 +148,7 @@ Then tell the user what failed, with the gate output and the agent's report, and
 
 When the Word file is ready (and filed), in the user's language, short:
 - where the `.docx` and `.pdf` are;
-- one line per phase: agent, gate result, number of MANUAL items checked;
+- one line per phase (and chunk): agent, model and effort, gate result, number of MANUAL items checked;
 - the (b) and (c) items and what the policy did with each (page and exact place), so the user can reverse any of them later;
 - the `Lesson:` lines from the agents.
 

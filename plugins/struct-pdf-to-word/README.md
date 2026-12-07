@@ -4,7 +4,7 @@ This folder is the plugin that Claude Code and Codex install. It turns a technic
 
 Skills:
 - `coordinate-standard`: runs all phases unattended through the plugin's agents (Claude Code);
-- `convert-standard`: phases 0–4 and 6;
+- `convert-standard`: phases 0–4 (0, 1, 2, 3a, 3b, 4a, 4b) and 6;
 - `review-standard`: phase 5, independent review.
 
 Requirements: macOS with Microsoft Word, Python 3.9+.
