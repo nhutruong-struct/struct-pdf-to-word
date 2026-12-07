@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.0.2 – 2026-12-07
+
+- `scripts/build.py` keeps the rows of a vertically merged table cell on one page. Word prints a merged cell's text only where it starts, so a page break inside the group left the cells on the next page empty.
+- `scripts/build.py` widens table columns whose short entries (up to 12 characters, such as "1 200 min.") would wrap in Times New Roman, taking the room from columns with slack. Only column widths change, never text.
+
 ## 2.0.1 – 2026-12-07
 
 - `qa/spacing.py` no longer reports a symbol and its subscript or superscript as glued words (`L_y` read as "Ly", `s_w/h_0`, `h_0/2`), in Word equations and in text runs with a subscript or superscript. A letter right after a script is still reported, since it may be a lost space.

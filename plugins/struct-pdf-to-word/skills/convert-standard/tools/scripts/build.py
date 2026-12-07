@@ -688,13 +688,39 @@ def apply_borders(tbl, hidden=frozenset()):
                 tcPr.append(b)
 
 
+def vmerge_rows(tbl):
+    """Rows that must stay with the next one because a vertically merged cell continues there.
+    Word prints the text of a merged cell only on the page where it starts, so a page break
+    inside the group leaves the cells on the next page empty."""
+    keep, start = set(), {}   # start: grid column -> first row of the open vMerge group
+    for i, tr in enumerate(tbl._tbl.findall(qn("w:tr"))):
+        col = 0
+        for tc in tr.findall(qn("w:tc")):
+            tcPr = tc.find(qn("w:tcPr"))
+            span, vm = 1, None
+            if tcPr is not None:
+                gs = tcPr.find(qn("w:gridSpan"))
+                span = int(gs.get(qn("w:val"))) if gs is not None else 1
+                vm = tcPr.find(qn("w:vMerge"))
+            if vm is not None and vm.get(qn("w:val")) != "restart" and col in start:
+                keep.update(range(start[col], i))   # rows start .. i-1 keep with the next
+            elif vm is not None:
+                start[col] = i
+            else:
+                start.pop(col, None)
+            col += span
+    return keep
+
+
 def keep_rows_together(tbl, nrows, hdr):
     """keepNext on every paragraph (vMerge continuations included) of the rows that must stay
-    with the next one: short tables whole; long ones header + 2 rows, and the last 3 rows."""
+    with the next one: short tables whole; long ones header + 2 rows, the last 3 rows, and the
+    rows of every vertically merged cell."""
+    merged = vmerge_rows(tbl)
     for i, tr in enumerate(tbl._tbl.findall(qn("w:tr"))):
         if i >= nrows - 1:
             break
-        if nrows <= 14 or i < hdr + 2 or i >= nrows - 3:
+        if nrows <= 14 or i < hdr + 2 or i >= nrows - 3 or i in merged:
             for p in tr.iter(qn("w:p")):
                 pPr = p.find(qn("w:pPr"))
                 if pPr is None:
@@ -728,11 +754,31 @@ def merge_note_rows(t):
     return dict(t, cells=cells, nrows=r + 1)
 
 
+def fit_short_cells(t, hdr, ws):
+    """Column widths (pt, summing to TEXT_W_PT) widened so that short body entries such as
+    "1 200 min." stay on one line in the output font, taking the room from columns with slack.
+    The source font is often narrower than FONT, so the PDF column widths alone make them wrap."""
+    font, pad = fitz.Font("tiro"), 2 * 70 / 20 + 2   # Times metrics; cell margins + border
+    need = [0.0] * len(ws)
+    for c in t["cells"]:
+        if c["r0"] < hdr or c["c1"] - c["c0"] != 1:
+            continue
+        for p in c["paras"]:
+            plain = re.sub(r"[*$]|[_^]\{[^}]*\}", "", p["t"]).strip()
+            if 0 < len(plain) <= 12:
+                need[c["c0"]] = max(need[c["c0"]], font.text_length(plain, fontsize=TABLE_PT) + pad)
+    short = sum(max(0.0, n - w) for n, w in zip(need, ws))
+    slack = [max(0.0, w - n) for n, w in zip(need, ws)]
+    if short == 0 or sum(slack) < short:
+        return ws
+    return [max(w, n) - (slack[k] * short / sum(slack) if w > n else 0) for k, (n, w) in enumerate(zip(need, ws))]
+
+
 def build_table(doc, t):
     t = dict(t, cells=[dict(c, paras=[dict(p, t=TABLE_FIX.get(p["t"], p["t"])) for p in c["paras"]]) for c in t["cells"]])
     t, hdr = collapse_header(t, detect_header(t))
     t = merge_note_rows(t)
-    ws = t["widths"]
+    ws = fit_short_cells(t, hdr, [w * TEXT_W_PT / sum(t["widths"]) for w in t["widths"]])
     tot = sum(ws)
     scale = TEXT_W_PT / tot
     nrows, ncols = t["nrows"], len(ws)
