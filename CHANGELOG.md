@@ -2,6 +2,15 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.1.0 – 2026-12-07
+
+Layout options that replace the per-document patch scripts of TCVN 5574:2018. Layout only: no text changes.
+
+- `scripts/build.py` puts tables on A4 landscape pages: `standard.json` → `landscape_tables` lists their caption prefixes (a nested list groups consecutive tables into one section), `landscape_table_pt` sets their font size. Column widths grow to the landscape text width; the landscape pages get their own header, and page numbers continue.
+- `@EQ key left[=<cm>]` and `@EQ key pt=<size>` (and `@MATH[left,pt=…]`): an unnumbered formula set flush left with an indent, as the source does, and a smaller font for a formula wider than the line.
+- `@FIG key scale=<f>` shrinks a figure; `@NEWPAGE` starts the next paragraph, heading or table on a new page.
+- `scripts/build.py` recognises table header rows whose unit line is not bold (`MPa`, `kN/m`, `N/mm²`; before, only `kN`, `kPa`, `m`, `mm`, `N`, `kg`). Those rows now repeat on every page and are shaded like other headers; their lines are joined into one paragraph per cell, as for every detected header.
+
 ## 2.0.3 – 2026-12-07
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
