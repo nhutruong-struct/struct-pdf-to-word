@@ -6,7 +6,7 @@ Guidance for coding agents (Claude Code, Codex, others) working **on this reposi
 - Content must stay verbatim. Never add a transformation that changes source text without reporting it to part (b) of the report. Read the rules in `CONTRIBUTING.md`.
 - Code, comments, docs and skills are in English. Vietnamese strings in the scripts (`Bảng`, `Hình`, `Phụ lục`, `CHÚ THÍCH`, letter ranges like `À-ỹđ`) are data that match source documents: never translate them.
 - Keep the `qa/gate.py` output format and the `## (a)`, `## (b)`, `## (c)` report headings stable; skills depend on them.
-- Version lives in three places (`.claude-plugin/plugin.json`, `plugin.json`, `.claude-plugin/marketplace.json`); bump them together and add a `CHANGELOG.md` entry.
+- Version lives in three places (`.claude-plugin/plugin.json`, `plugin.json`, `.claude-plugin/marketplace.json`); bump them together. Every pull request adds its line under `## Unreleased` in `CHANGELOG.md` (`### Added`, `### Changed` or `### Fixed`); a release renames that section to the version.
 - Branch from `develop` and open pull requests into `develop`; `master` only receives release pull requests from `develop`. Both branches reject direct pushes.
 - Never commit source PDFs, converted documents or work folders (copyright).
 - Before finishing: `python3 tools/validate.py`, and `claude plugin validate .` if Claude Code is available.
