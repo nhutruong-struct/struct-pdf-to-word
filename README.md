@@ -106,9 +106,11 @@ To run the phases by hand instead, one new session per phase:
 | 5 | Opus, high | `/struct-pdf-to-word:review-standard "<work folder>"` |
 | 6 | Sonnet, low | `/struct-pdf-to-word:convert-standard "<work folder>"` (after approving the review) |
 
-A standard over about 80 pages runs phases 2, 3a and 3b in sessions of about 60 pages each (`--phase 2 --pages 7-66`), and the review in 2–3 parallel parts; the Coordinator does this by itself.
+A standard over about 80 pages runs phases 2, 3a, 3b and 4b in sessions of about 60 pages each (`--phase 2 --pages 7-66`), and the review in 2–3 parallel parts; the Coordinator does this by itself.
 
 Each session reads and updates `HANDOFF.md` in the work folder, so it does not need the previous session's history.
+
+The workflow is built to keep token use down without loosening a check: agents look at crops and comparison sheets instead of whole pages, check scripts write their full output to `qa/out/` and print only counts and the first problems, repeated fixes go through `scripts/sweep.py`, and a long phase hands over to a fresh agent after about 150 turns. `qa/usage.py` shows the turns and tokens of every session and agent of a run.
 
 ## How it works
 
@@ -124,7 +126,7 @@ Each session reads and updates `HANDOFF.md` in the work folder, so it does not n
 | 5 | Independent review in a fresh session | no content deviation left |
 | 6 | Deliver and file | user approval |
 
-Each phase has an automatic gate (`qa/gate.py <phase>`, with `--pages A-B` for one chunk of a long standard). The full workflow, the verbatim rules, the `src.txt` syntax and the lessons learned are in [`WORKFLOW.md`](plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md).
+Each phase has an automatic gate (`qa/gate.py <phase>`, with `--pages A-B` for one chunk of a long standard). The workflow and the verbatim rules are in [`WORKFLOW.md`](plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md); each phase has its own file in `phases/`, and the `src.txt` syntax, `standard.json` keys and lessons learned are in `reference/`.
 
 ## Repository layout
 
@@ -135,7 +137,7 @@ plugins/struct-pdf-to-word/         the plugin itself (what users install)
 ├── .claude-plugin/plugin.json      Claude Code manifest
 ├── plugin.json                     portable manifest (Codex and others)
 ├── skills/
-│   ├── convert-standard/           phases 0–4 and 6, WORKFLOW.md, tools/
+│   ├── convert-standard/           phases 0–4 and 6: WORKFLOW.md, phases/, reference/, tools/
 │   ├── coordinate-standard/        the Coordinator
 │   └── review-standard/            phase 5
 └── agents/                         child agents for the Coordinator (Claude Code)

@@ -1,5 +1,9 @@
 """Token-level diff: source PDF prose (minus equations, figures, tables, headers) vs output docx prose.
 
+usage: textdiff.py out_f.docx [--all]
+Prints the counts and the first REVIEW lines; every REVIEW line is in qa/out/textdiff.txt
+(--all prints them all).  qa/reviewsheet.py out.pdf turns that file into crop sheets.
+
 A source line inside a rectangle of ex/rects.json is dropped when the rectangle is a figure
 (`@FIG key` or `{img key …}` in src.txt: text in a figure is part of the image).  Inside any
 other rectangle (equations, regions retyped as text) it is still compared when it reads as prose
@@ -14,6 +18,8 @@ S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import stdcfg
 CFG = stdcfg.load()
+import outfile  # full output to qa/out/textdiff.txt; --all prints it all
+outfile.capture("textdiff", lambda l: l.startswith("REVIEW"), lambda l: l.startswith("groups "))
 OUT = sys.argv[1]
 R = json.load(open(S + 'ex/rects.json'))
 src = fitz.open(S + 'src.pdf')

@@ -6,7 +6,8 @@ Checks:
 - plugin name and version agree across the Claude manifest, the portable manifest and both marketplaces;
 - marketplace sources point at the plugin folder;
 - each skill has front matter with name == folder name and a description;
-- each agent has front matter with name == file name, a description and a model;
+- each agent has front matter with name == file name, a description, a model and a tools allowlist;
+- every phase has its file in convert-standard/phases/, and every phases/ or reference/ file the docs name exists;
 - every Python file in the plugin compiles;
 - the report headings that qa/gate.py looks for are still in the HANDOFF template.
 """
@@ -108,6 +109,21 @@ for py in sorted(PLUGIN.rglob("*.py")):
         compile(py.read_text(encoding="utf-8"), str(py), "exec")
     except SyntaxError as e:
         err(f"Python syntax: {py.relative_to(ROOT)}:{e.lineno}: {e.msg}")
+
+for a in sorted((PLUGIN / "agents").glob("*.md")):
+    if not front_matter(a).get("tools"):   # without it an agent loads every MCP tool schema
+        err(f"{a.relative_to(ROOT)}: missing tools (allowlist)")
+
+convert = PLUGIN / "skills" / "convert-standard"
+for phase in ("0", "1", "2", "3a", "3b", "4a", "4b", "5", "6"):
+    if not (convert / "phases" / f"phase-{phase}.md").exists():
+        err(f"missing phase file: phases/phase-{phase}.md")
+docs = [convert / "WORKFLOW.md", *convert.glob("phases/*.md"), *convert.glob("reference/*.md"),
+        *(PLUGIN / "skills").glob("*/SKILL.md"), *(PLUGIN / "agents").glob("*.md")]
+for doc in docs:
+    for ref in set(re.findall(r"\b((?:phases|reference)/[\w.-]+\.md)\b", doc.read_text(encoding="utf-8"))):
+        if "<" not in ref and not (convert / ref).exists():
+            err(f"{doc.relative_to(ROOT)}: refers to missing {ref}")
 
 handoff = PLUGIN / "skills" / "convert-standard" / "tools" / "templates" / "HANDOFF.md"
 text = handoff.read_text(encoding="utf-8") if handoff.exists() else ""

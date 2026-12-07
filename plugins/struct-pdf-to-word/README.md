@@ -10,4 +10,4 @@ Skills:
 Requirements: macOS with Microsoft Word, Python 3.9+.
 
 Installation, usage and contribution guide: <https://github.com/nhutruong-struct/struct-pdf-to-word>.
-Full workflow: [`skills/convert-standard/WORKFLOW.md`](skills/convert-standard/WORKFLOW.md).
+Workflow: [`skills/convert-standard/WORKFLOW.md`](skills/convert-standard/WORKFLOW.md) (common rules), with one file per phase in `skills/convert-standard/phases/` and the syntax, settings and lessons in `skills/convert-standard/reference/`.

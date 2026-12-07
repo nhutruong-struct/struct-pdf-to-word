@@ -1,6 +1,7 @@
 """Character-set check: letters of other scripts inside words, and invisible or private-use characters.
 
-usage: charset.py out.docx | ex/src.txt | ex/draft.md   (path relative to the work folder or absolute)
+usage: charset.py out.docx | ex/src.txt | ex/draft.md [--all]   (path relative to the work folder or absolute)
+Prints the count and the first suspects; the full list is in qa/out/charset.txt (--all prints it).
 A .docx is read paragraph by paragraph (body and tables, text of w:t and m:t); any other file
 line by line, without `%%` comments, with `$...$` read as math.  Reports, grouped by token:
 - [cyrillic] a Cyrillic letter in a token that also has a Latin letter or a digit ("В25"), that
@@ -20,6 +21,9 @@ import os, re, sys, unicodedata, zipfile
 from lxml import etree
 
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import outfile  # full output to qa/out/charset.txt; --all prints it all
+outfile.capture("charset", lambda l: l.startswith(("'", '"')), lambda l: l.startswith("suspects:"))
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 # Cyrillic letters that look like Latin ones (lowercase т looks like an italic m)
