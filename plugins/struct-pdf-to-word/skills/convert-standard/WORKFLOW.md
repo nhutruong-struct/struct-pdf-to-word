@@ -205,6 +205,7 @@ The list of clause numbers and Table/Figure captions must match the source exact
   ```
   - In `src.txt`, put `@EQ key` where the equation goes. The key `pPAGE_INDEX` comes from `draft.md`.
   - Leave the number column empty for unnumbered equations.
+  - Blank lines and lines starting with `#` are ignored. Only the first two `|` split a line, so the LaTeX may contain `|`.
 - Typing conventions:
   - the decimal mark is a comma, as in the source;
   - lowercase words inside an equation are written `\text{khi}`;

@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.1.1 – 2026-12-07
+
+- `qa/eqsheet.py` skips `#` comment lines in `eqs.txt` (they stopped it with a `KeyError`) and splits a line only at its first two `|`, so the LaTeX may contain `|`.
+- `qa/eqsheet.py` crops unnumbered equations from the output correctly. It takes the display equations in `src.txt` order (`@MATH` lines included) and picks, between the neighbouring numbered equations, the formula block whose letters best match the LaTeX. Before, every unnumbered equation got the same wrong crop.
+- `qa/eqsheet.py` searches numbered equations forward from the previous one and prefers a line that is only the number, so a reference such as "theo (12)" at the end of a text line is not taken for equation (12). It reads each page once (about 5 s instead of several minutes for 170 pages).
+- A key missing from `rects.json` or an equation not found in the output no longer stops the script: it gets a red strip in the sheet and is listed at the end.
+
 ## 2.1.0 – 2026-12-07
 
 Layout options that replace the per-document patch scripts of TCVN 5574:2018. Layout only: no text changes.
