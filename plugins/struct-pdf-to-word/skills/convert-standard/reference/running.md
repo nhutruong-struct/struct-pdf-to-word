@@ -75,3 +75,75 @@ For a run without stops, use a permission mode that does not ask before every ed
 The Coordinator **never edits content itself**. Phases run **one after another**, because phases 1–4 all edit `ex/src.txt`; only the read-only review parts of phase 5 run side by side.
 
 You can still run each phase by hand with `/struct-pdf-to-word:convert-standard "<work folder>"`.
+
+## Coordinator details
+
+- **Start.** Open a Claude Code session on **Sonnet, effort medium** and choose a permission mode that does not ask before every edit or command (**auto mode** or **accept edits**); every prompt pauses the run until someone answers it. The Coordinator creates the work folder `<file name> - work` next to the PDF.
+- **The one round of questions:**
+  - where to file the result (a library folder, or "keep it in the work folder"), and whether to back up and replace files already there;
+  - what to do with the **normalizations** the review lists in part (b): keep them (recommended) or follow the source verbatim;
+  - what to do with **suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (never a number, symbol or formula);
+  - the start phase, only for a work folder that already has progress.
+- **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the Mac awake and sends push notifications where the tools exist.
+- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3a, 3b and 4b run as consecutive agents of about 60 pages each (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
+- **Review fixes.** Findings in part (a) go back to phase 4a, then 4b, then the reviewer re-checks exactly those places; at most two rounds.
+- **It stops early only** when a phase fails its gate twice, an agent reports `BLOCKED`, part (a) is still not clean after two fix rounds, or a step needs a decision the start questions did not cover. It then says what failed and asks one question.
+- **Final report.** Where the Word file and PDF are, every (b)/(c) item and what was done with it, and the turns and tokens of each agent.
+
+## Running the phases by hand
+
+For Codex, or to follow every step: open one new session per phase. Each session reads and updates `HANDOFF.md` in the work folder, so it never needs the previous session's history.
+
+| Phase | Session | Command |
+|---|---|---|
+| 0 | Sonnet, medium | `/struct-pdf-to-word:convert-standard "<file.pdf>"` |
+| 1 | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
+| 2, 3a | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 2` (then `--phase 3a`) |
+| 3b, 4a | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 3b` (then `--phase 4a`) |
+| 4b | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 4b` |
+| 5 | Opus, high, **new session** | `/struct-pdf-to-word:review-standard "<work folder>"` |
+| 6 | Sonnet, low | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 6` (after the review is approved) |
+
+Without `--phase`, `convert-standard` continues from the first unfinished phase recorded in `HANDOFF.md`. A standard under 40 pages may combine phases 0+1 and 2+3a+3b in one session each. Phases 2, 3a, 4b and 5 never run on a smaller model or a lower effort, and Haiku is not used for this workflow: one wrong subscript or sign costs far more than the extra reasoning.
+
+Gate output is stable and read by the Coordinator: one `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED` line per check and a last line `GATE <n>: PASS | FAIL`. `MANUAL` lines do not fail the gate but must be checked by eye; `ACCEPTED` is an exception declared with its reason under `gate_accept` in `standard.json`.
+
+## Install options
+
+Claude Code, one step: `claude plugin install struct-pdf-to-word --marketplace nhutruong-struct/struct-pdf-to-word` (or `/plugin install …` inside a session). This adds the marketplace from the default branch, `develop`, where reviewed work lands before a release. To follow **releases only**, add the marketplace at `master` and install from it:
+
+```bash
+claude plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
+claude plugin install struct-pdf-to-word@struct-pdf-to-word
+```
+
+Update later, then start a new Claude Code session:
+
+```bash
+claude plugin marketplace update struct-pdf-to-word
+claude plugin update struct-pdf-to-word@struct-pdf-to-word
+```
+
+**Codex (experimental).** The repository carries a Codex marketplace (`.agents/plugins/marketplace.json`) and a portable `plugin.json`:
+
+```bash
+codex plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
+```
+
+Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app) and ask Codex to use the `convert-standard` skill on the PDF. On Codex the phases run by hand: `convert-standard` for phases 0–4 and 6, and `review-standard` in a new session for phase 5. The Coordinator and the three agents need Claude Code. Use the strongest reasoning model at high effort for phases 2, 3a, 4b and 5. If something does not work on Codex, [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues/new/choose).
+
+The plugin also ships three agents that the Coordinator starts: `standard-phase-sonnet` (phases 0, 1, 3b, 4a, 6), `standard-phase-opus` (phases 2, 3a, 4b) and `standard-reviewer` (phase 5, read-only).
+
+## Tokens and cost
+
+A conversion is long agent work. The first real conversion with this workflow (TCVN 5574:2018, before 2.6.0) used about **250 million input tokens**, 98 % of them cache reads, and 0.9 million output tokens. Release 2.6.0 cuts the main sources of that cost without loosening a check:
+
+- **Tool allowlists.** The agents load only `Bash, Read, Edit, Write, Glob, Grep` (the reviewer without `Edit`), not every MCP, browser and artifact tool schema.
+- **Small reads.** An agent reads `WORKFLOW.md` (the shared rules) and its own phase file, not the whole workflow.
+- **Check output to files.** Check scripts write their full output to `qa/out/<check>.txt` and print only counts and the first problem lines.
+- **Crops, not pages.** Equations, `REVIEW` lines and review findings are compared on composite sheets of source and output crops (`qa/eqsheet.py`, `qa/reviewsheet.py`).
+- **Sweeps.** A repeated fix goes through `scripts/sweep.py` (dry run, then `--apply --select`), not one hand edit after another.
+- **Hand-over.** A long agent stops after about 150 turns, writes `## Continue here` in `HANDOFF.md`, and a fresh agent continues.
+- **A lean Coordinator** on Sonnet, medium. Work outside the conversion (a plugin fix, a release) goes to a new session, never into the Coordinator.
+
+Measure a run with `venv/bin/python qa/usage.py --since 2026-12-07 --tools` (see above; `--tools` adds tool output per tool). A full unattended run on 2.3 or later has not been measured yet.
