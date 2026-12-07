@@ -21,7 +21,7 @@ DEFAULTS = {
     "footer_y": 788.0,                      # page number starts below this y (pt): text below it is dropped
     "glue_split": {},                       # extra glued words for this standard: {"giátrị": "giá trị"}
     "table_fix": {},                        # whole-paragraph fixes for cells tables.json read wrongly
-    "merge_figs": {},                       # figures to merge, see merge_figs.py
+    "merge_figs": {},                       # figures to merge: {"<caption prefix>": null | "<start text>"}, see merge_figs.py
     "gate_accept": {},                      # checked-by-eye exceptions for qa/gate.py: {"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}
 }
 

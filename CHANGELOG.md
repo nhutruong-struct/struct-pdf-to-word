@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.3 – 2026-12-07
+
+- `scripts/merge_figs.py` works on figures with a legend: the group above the caption now takes `LEGH`/`LEG` lines (before, the search stopped at them and found no pieces), and the picture ends just above the first legend or note, which stay text. Sub-captions between the pieces go into the picture as before.
+- `scripts/merge_figs.py` matches the caption with or without bold markup and skips continuation captions ("(tiếp theo)", "(kết thúc)"); the crop spans the text width of the actual page; the start text option works for any label, not only "Mặt bằng"; the new key and its rectangle are added to `rects.json` (so `textdiff.py` treats it as a figure); pieces on several pages, missing rectangles or an ambiguous caption stop with a clear message; a figure already merged is left alone, so rerunning is harmless.
+
 ## 2.0.3 – 2026-12-07
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
