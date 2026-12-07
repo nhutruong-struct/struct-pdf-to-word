@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.6.1 – 2026-12-08
+
+- `qa/textdiff.py`, `qa/spacing.py` and `qa/reviewsheet.py` drop the running header and page number of landscape pages too. Those pages carry them at varying places, often twice (along the long side and as vertical text along the short side), where the portrait `header_y`/`footer_y` bands do not apply; they are now recognised by their text (the document code, the printed page number) near the page edge (`stdcfg.in_header_footer`). On TCVN 5574:2018 this removes the `REVIEW` lines made of "tcvn 5574 2018" and page numbers on the landscape table pages, and `reviewsheet.py` no longer crops those pages at the header.
+- Parallel phase 5 reviewers no longer overwrite each other's files: with `QA_OUT_SUFFIX=part<K>` the check and gate outputs go to `qa/out/<check>.part<K>.txt` (and `reviewsheet.py` reads that `textdiff` file by default); `qa/eqsheet.py` takes `--prefix` (default `qa/eq`) and `--pages A-B`, so a part only gets the equations on its pages. `review-standard` tells each part to use them.
+- The plugin README has the one-step install line.
+
 ## 2.6.0 – 2026-12-07
 
 Token efficiency, without loosening a check. Measured on the 10 transcripts of the TCVN 5574:2018 run: about 250M input tokens (98 % cache reads) and 0.9M output; every session started at 73–79k tokens before any work; phases averaged 200–240k tokens of context per turn with peaks near 365k; phases 2, 3 and 5 opened 148, 80 and 159 images; Bash output was 130–255k characters per phase; the Coordinator ran on Opus for 272 turns (22 % of the total).

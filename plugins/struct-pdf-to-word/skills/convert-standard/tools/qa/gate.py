@@ -18,6 +18,7 @@ import ast, json, os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import stdcfg  # noqa: E402
+from outfile import out_name  # noqa: E402
 
 CFG = stdcfg.load()
 PY = sys.executable
@@ -39,7 +40,7 @@ def check(name, status, detail=""):
         return
     print("\n".join(full[:SHOW + 1]))
     src = OUTFILE.get(name)
-    more = f"qa/out/gate-{phase}.txt" + (f", qa/out/{src}.txt" if src else "")
+    more = f"qa/out/{out_name('gate-' + phase)}.txt" + (f", qa/out/{out_name(src)}.txt" if src else "")
     print(f"  ... {len(rest) - SHOW} more lines in {more}")
 
 
@@ -402,6 +403,6 @@ else:
     sys.exit("phase must be 0, 1, 2, 3, 3a, 3b, 4, 4a, 4b or 5")
 verdict = f"GATE {phase}: {'FAIL' if 'FAIL' in results else 'PASS'}"
 os.makedirs(path("qa/out"), exist_ok=True)
-with open(path(f"qa/out/gate-{phase}.txt"), "w", encoding="utf-8") as f:
+with open(path(f"qa/out/{out_name('gate-' + phase)}.txt"), "w", encoding="utf-8") as f:
     f.write("\n".join(LOG + [verdict]) + "\n")
 print(verdict)

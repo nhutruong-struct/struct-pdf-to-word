@@ -28,6 +28,7 @@ A long standard (over about 80 pages) is reviewed by 2 or 3 reviewers at the sam
 - write **`REVIEW_REPORT.part<K>.md`**, never `REVIEW_REPORT.md` (the Coordinator merges the parts with `qa/review_merge.py`). Title line: `# Review report – <document number> – part <K>, pages <A>–<B> – <date>`. Same headings as below, `## (a)`, `## (b)`, `## (c)` included, even when a part is empty;
 - run every automatic check on the whole document (they are quick), but report and look at only what lies on pages A to B: `REVIEW` lines whose page is in the range, equations, tables and figures on those pages, and the matching pages of `out.pdf` for the layout;
 - part 1 also does step 1 (totals for the whole document) and the front matter (cover, foreword); the other parts skip them;
+- keep your files apart from the other reviewers': run `export QA_OUT_SUFFIX=part<K>` once before the first command (check outputs then go to `qa/out/<check>.part<K>.txt`, the gate's to `qa/out/gate-5.part<K>.txt`), and give the sheet scripts your own prefix and range: `qa/reviewsheet.py out.pdf --pages A-B --prefix qa/rv<K>_`, `qa/eqsheet.py out.pdf --pages A-B --prefix qa/eq<K>_`;
 - check your file with `venv/bin/python qa/gate.py 5 --part K`.
 
 ## Steps
@@ -65,9 +66,9 @@ Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and 
    Must print `glued: 0` and `suspects: 0`, apart from tokens listed under `gate_accept` in `standard.json` (check those on the page too). Anything left goes into (a); a look-alike letter the build replaced must be listed in (b).
 5. **Equations:**
    ```bash
-   venv/bin/python qa/eqsheet.py out.pdf
+   venv/bin/python qa/eqsheet.py out.pdf [--pages A-B --prefix qa/eq<K>_]
    ```
-   Open **every** image `qa/eq*.png` and compare each equation: subscripts, exponents, fractions, roots, signs, equation numbers.
+   Open **every** image `qa/eq*.png` (with parts: your `qa/eq<K>_*.png`) and compare each equation: subscripts, exponents, fractions, roots, signs, equation numbers.
    Then run `qa/greek.py out.pdf`. Look at any difference with `qa/greekctx.py out_f.docx`.
 6. **Tables:**
    - Run `qa/tabcmp.py out_f.docx` and `qa/tabwords.py out_f.docx`.
