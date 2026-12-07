@@ -1,0 +1,10 @@
+# Work folders and outputs (never commit standards: copyright)
+*- work/
+*.pdf
+*.docx
+!**/templates/**
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

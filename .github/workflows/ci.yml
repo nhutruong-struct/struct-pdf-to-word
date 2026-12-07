@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Repository checks
+        run: python3 tools/validate.py
+      - name: Install tool dependencies
+        run: pip install -r plugins/struct-pdf-to-word/skills/convert-standard/tools/requirements.txt
+      - name: Shell syntax
+        run: |
+          sudo apt-get install -y -qq zsh >/dev/null
+          for f in $(find plugins -name '*.sh'); do zsh -n "$f"; done

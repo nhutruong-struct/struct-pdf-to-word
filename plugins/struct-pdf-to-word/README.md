@@ -1,0 +1,13 @@
+# struct-pdf-to-word (plugin)
+
+This folder is the plugin that Claude Code and Codex install. It turns a technical standard from a text-layer PDF into a clean Word document with real equations, real tables, a cover, header and table of contents, plus a PDF exported from Word, while keeping every word, symbol and number verbatim. Every conversion goes through automatic comparison checks and an independent review session.
+
+Skills:
+- `coordinate-standard`: runs all phases through child sessions (Claude Code);
+- `convert-standard`: phases 0–4 and 6;
+- `review-standard`: phase 5, independent review.
+
+Requirements: macOS with Microsoft Word, Python 3.9+.
+
+Installation, usage and contribution guide: <https://github.com/nhutruong-struct/struct-pdf-to-word>.
+Full workflow: [`skills/convert-standard/WORKFLOW.md`](skills/convert-standard/WORKFLOW.md).

@@ -1,0 +1,92 @@
+---
+name: convert-standard
+description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–4 and 6 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N it runs exactly one phase as a child session of coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
+argument-hint: "<file.pdf | work folder> [--phase N]"
+---
+
+# Convert a standard from PDF to Word
+
+The full workflow is in `WORKFLOW.md`, next to this skill. **Read WORKFLOW.md before doing anything**: section 1 (phases), section 2 (verbatim rules), and section 4 for the current phase.
+
+The tools are in `tools/`, next to this skill:
+- `tools/setup.sh`
+- `tools/scripts/`
+- `tools/qa/`
+- `tools/templates/`
+
+Talk to the user in their language (the source standards are usually Vietnamese).
+
+## Rules that must never be broken
+
+- The format may change; **wording, equations, tables, symbols and numbers must stay exactly as in the source**.
+- Do not add, drop or change a single character, even where the source looks wrong.
+  - Empty cells stay empty.
+  - Inconsistent spelling stays too.
+- Every normalization (font error, inconsistent symbol, added punctuation, a cover line you created) goes into part **(b)** of `HANDOFF.md` for the user to approve. Never change anything silently.
+- Suspected errors in the source go into part **(c)**, unfixed.
+- Never trust text extracted from the PDF for math symbols. Always look at the source page image.
+- Every `REVIEW` line from `qa/textdiff.py` must be checked by hand on the PDF. Never dismiss one because it "looks like noise".
+
+## Steps
+
+1. **Find the work folder and the phase.**
+   - The argument is a PDF with no work folder yet: this is phase 0. Propose a work folder next to the PDF named `<file name> - work`, and ask the user if they have not said.
+   - The argument is a work folder, or the current folder has `HANDOFF.md`: read `HANDOFF.md` and take the first unfinished phase.
+2. **Say which model and effort to use for that phase**, per the table in section 1 of WORKFLOW.md:
+   - phase 0: Sonnet 5.5 / medium;
+   - phases 1 and 4: Sonnet 5.5 / high;
+   - phases 2 and 3: Opus 5.5 / high.
+
+   If the session runs something else, suggest switching in one sentence, then continue with whatever the user chooses. On other agents, use the equivalent tier (strongest reasoning model for phases 2 and 3).
+3. **Phase 0:** run:
+   ```bash
+   zsh "<skill folder>/tools/setup.sh" "<file.pdf>" "<work folder>"
+   ```
+   Then follow WORKFLOW.md section 4, phase 0:
+   - fill in `standard.json` (foreword copied verbatim from the PDF);
+   - write the source's page, equation, table and figure counts into `HANDOFF.md`.
+4. **Phases 1–4:** follow section 4 of WORKFLOW.md for that phase exactly.
+   - Run every command inside the work folder, with `venv/bin/python`.
+   - Move on only when this phase's **gate** passes.
+5. **End of each phase:**
+   - update `HANDOFF.md`: status, next step, parts (a)(b)(c), the conclusion for each `REVIEW` line;
+   - tell the user the next phase and the model and effort to use;
+   - recommend a **new session** for it.
+
+   Phases 0+1 and 2+3 may share a session for a short standard (under 40 pages).
+6. **After phase 4:** do not review your own work. Tell the user to open a new session with Opus 5.5 / high and run `/struct-pdf-to-word:review-standard <work folder>` (on Codex: the `review-standard` skill in a new session).
+7. **Phase 6** (only after the user has approved the review report): copy the files into the standards library as in WORKFLOW.md sections 3 and 4, phase 6, then run `zip -d '<file>.docx' '*/'`.
+   - Never overwrite an existing file without asking.
+   - Back up the old file before replacing it.
+
+## Child mode (`--phase N`)
+
+When the Coordinator starts you with `--phase N` (or the brief says "child mode"):
+- Do **exactly phase N**, and edit only the files the brief gives you. Do not move to another phase.
+- Do not ask the user content decisions. Record them in `HANDOFF.md` parts (b)/(c) and mention them in the report.
+- Before reporting done:
+  - run `venv/bin/python qa/gate.py N` until it prints `GATE N: PASS`;
+  - check every `MANUAL` line by eye and write the conclusion in `HANDOFF.md`.
+- A step that fails twice: stop and report `BLOCKED`.
+- End with this report block, sent to the Coordinator if the brief has `Report to`:
+
+```text
+PHASE REPORT
+Phase: <N> – <work> · Status: DONE | BLOCKED
+Gate: qa/gate.py <N> → <GATE line and the FAIL/MANUAL/ACCEPTED lines>
+Manual checks: <each MANUAL line: what was checked, result>
+Changed: <files edited>
+New (b): <new normalizations awaiting approval, or none> · New (c): <new suspected source errors, or none>
+Open: <remaining work / reason for BLOCKED>
+Lesson: <...> | none
+```
+
+When the Coordinator sends defects back: fix exactly those, rerun the gate, and report again in the same format.
+
+## Editing a .docx that was already delivered
+
+If the user has edited the .docx by hand, **do not rebuild over it**: their edits would be lost. Instead:
+- edit exactly the right place in `word/document.xml`, leaving the rest of the file untouched;
+- compare the paragraph before and after to be sure only that place changed;
+- export the PDF again with Word;
+- update `ex/src.txt` too, so the next build gives the same result.

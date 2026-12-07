@@ -1,0 +1,20 @@
+{
+  "name": "struct-pdf-to-word",
+  "interface": {
+    "displayName": "struct-pdf-to-word"
+  },
+  "plugins": [
+    {
+      "name": "struct-pdf-to-word",
+      "source": {
+        "source": "local",
+        "path": "./plugins/struct-pdf-to-word"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

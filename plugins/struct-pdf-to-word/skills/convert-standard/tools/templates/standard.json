@@ -1,0 +1,20 @@
+{
+  "code": "TCVN xxxx:yyyy",
+  "file_stem": "TCVN xxxx-yyyy",
+  "header_title": "",
+  "cover_title": "",
+  "cover_subtitle": "",
+  "cover_title_en": "",
+  "cover_place_year": "HÀ NỘI – yyyy",
+  "cover_national_standard_en": "",
+  "foreword": [],
+  "skip_pages": [],
+  "first_body_page": 1,
+  "page_offset": 1,
+  "header_y": 50.0,
+  "footer_y": 788.0,
+  "glue_split": {},
+  "table_fix": {},
+  "merge_figs": {},
+  "gate_accept": {}
+}

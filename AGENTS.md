@@ -1,0 +1,11 @@
+# Working on struct-pdf-to-word
+
+Guidance for coding agents (Claude Code, Codex, others) working **on this repository**. For using the plugin, see `README.md`.
+
+- The plugin lives in `plugins/struct-pdf-to-word/`. The workflow it implements is `plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md`; read sections 1, 2 and 5 before changing the tools.
+- Content must stay verbatim. Never add a transformation that changes source text without reporting it to part (b) of the report. Read the rules in `CONTRIBUTING.md`.
+- Code, comments, docs and skills are in English. Vietnamese strings in the scripts (`Bảng`, `Hình`, `Phụ lục`, `CHÚ THÍCH`, letter ranges like `À-ỹđ`) are data that match source documents: never translate them.
+- Keep the `qa/gate.py` output format and the `## (a)`, `## (b)`, `## (c)` report headings stable; skills depend on them.
+- Version lives in three places (`.claude-plugin/plugin.json`, `plugin.json`, `.claude-plugin/marketplace.json`); bump them together and add a `CHANGELOG.md` entry.
+- Never commit source PDFs, converted documents or work folders (copyright).
+- Before finishing: `python3 tools/validate.py`, and `claude plugin validate .` if Claude Code is available.

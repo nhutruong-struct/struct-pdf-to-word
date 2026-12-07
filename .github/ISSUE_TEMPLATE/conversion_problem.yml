@@ -1,0 +1,41 @@
+name: Conversion problem
+description: The Word output differs from the source PDF, or a phase fails on a document.
+labels: [conversion]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please **do not attach the source PDF or the converted file**: most standards are copyrighted. A small screenshot of the affected area is enough.
+  - type: input
+    id: document
+    attributes:
+      label: Document
+      description: Document number and year, e.g. TCVN 5574:2018.
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      options: ["0 – prepare", "1 – extraction and structure", "2 – equations", "3 – tables and figures", "4 – build and checks", "5 – independent review", "6 – filing", "not sure"]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Page number, what the source shows, what the Word file shows. Paste the gate or script output if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Small crops of the source page and of the output, side by side if possible.
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Plugin version, Claude Code or Codex (and version), model, macOS and Word versions.
+    validations:
+      required: true

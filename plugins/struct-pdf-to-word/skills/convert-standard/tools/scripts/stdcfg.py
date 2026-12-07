@@ -1,0 +1,37 @@
+"""Per-standard settings, read from <work folder>/standard.json (see templates/standard.json)."""
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULTS = {
+    "code": "TCVN xxxx:yyyy",               # header + cover, e.g. "TCVN 2737:2023"
+    "file_stem": "",                       # file names in the library, e.g. "TCVN 2737-2023"
+    "header_title": "",                     # right side of the header, e.g. "Tải trọng và tác động"
+    "cover_title": "",                      # big title on the cover (upper case)
+    "cover_subtitle": "",                   # optional second line, e.g. "TIÊU CHUẨN THIẾT KẾ"
+    "cover_title_en": "",                   # English title, italic
+    "cover_place_year": "",                 # e.g. "HÀ NỘI – 2023"
+    "cover_national_standard_en": "",       # optional small line under the band, e.g. "NATIONAL STANDARD"
+    "foreword": [],                         # "Lời nói đầu" paragraphs, copied verbatim from the source
+    "doc_title": "",                        # Word document property; default "<code> – <header_title>"
+    "skip_pages": [],                       # source pages left out of the draft (cover back, TOC, foreword...)
+    "first_body_page": 1,                   # first source page the QA scripts compare
+    "page_offset": 1,                       # printed page number = PDF page + page_offset (sets inner/outer margin)
+    "header_y": 50.0,                       # running header ends above this y (pt): text above it is dropped
+    "footer_y": 788.0,                      # page number starts below this y (pt): text below it is dropped
+    "glue_split": {},                       # extra glued words for this standard: {"giátrị": "giá trị"}
+    "table_fix": {},                        # whole-paragraph fixes for cells tables.json read wrongly
+    "merge_figs": {},                       # figures to merge, see merge_figs.py
+    "gate_accept": {},                      # checked-by-eye exceptions for qa/gate.py: {"table numbers": {"4": "reason"}}
+}
+
+
+def load():
+    cfg = dict(DEFAULTS)
+    path = os.path.join(ROOT, "standard.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    if not cfg["doc_title"]:
+        cfg["doc_title"] = cfg["code"] + (" – " + cfg["header_title"] if cfg["header_title"] else "")
+    return cfg

@@ -1,0 +1,24 @@
+name: Bug report
+description: A script, skill, agent or install step does not work.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or skill you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Error messages or logs.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Plugin version, Claude Code or Codex (and version), macOS and Word versions, Python version.
+    validations:
+      required: true
