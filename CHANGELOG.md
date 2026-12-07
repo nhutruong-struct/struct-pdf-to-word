@@ -6,9 +6,12 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.6.3 – 2026-12-08
+
 ### Changed
 
 - `README.md` (275 → 97 lines) and `CONTRIBUTING.md` (236 → 78 lines) cut to the basics. Nothing was dropped: the detail moved to `reference/running.md` (Coordinator details, running the phases by hand, install options, Codex, tokens and cost), the new `reference/outputs.md` and `reference/troubleshooting.md`, and the new `docs/development.md` (setup, checks, testing a change, where things live, style, new pipelines, changelog, release commands, pull request checklist). `WORKFLOW.md` lists the two new reference files.
+- `README.md` links to the latest release instead of naming a version that goes out of date.
 
 ## 2.6.2 – 2026-12-08
 
