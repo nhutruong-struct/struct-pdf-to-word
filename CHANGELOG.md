@@ -2,6 +2,10 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.4 – 2026-12-07
+
+- `WORKFLOW.md` section 8, "Lessons from TCVN 5574:2018", written for any document: `\bar` instead of `\overline`, combining accents, measuring the page geometry in phase 0, layout options instead of patch scripts, the rebuild order when a patch script is still needed, sweeping `src.txt` after a lost space, dash versus minus, look-alike Cyrillic letters, fixing source typos only on the user's decision, and how to use `gate_accept` (`table numbers`, `spacing`, `structure`).
+
 ## 2.0.3 – 2026-12-07
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.

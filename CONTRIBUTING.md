@@ -87,7 +87,7 @@ Testing a change to the tools: run the workflow on a PDF you own (or a synthetic
 - **Folder names** `scripts`, `qa`, `ex`, `img` are used directly by the code.
 - **Skills** keep their `name` equal to their folder name, and a `description` that says what the skill does and when to use it.
 - **Python** 3.9+, dependencies pinned in `tools/requirements.txt`. Keep scripts runnable from the work folder with `venv/bin/python`.
-- **A lesson from a real conversion** goes into section 7 of `WORKFLOW.md` as one short bullet, or better, into a new automatic check.
+- **A lesson from a real conversion** goes into the lessons sections of `WORKFLOW.md` (7, 8, …) as one short bullet written for any document, or better, into a new automatic check or option.
 
 ## Adding a new pipeline (for example scanned PDFs)
 
