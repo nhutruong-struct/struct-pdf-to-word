@@ -8,7 +8,7 @@ Thank you for helping. The goal of this project is simple to state and hard to d
 - **Report a bug** in a script, skill or install step ("Bug report" template).
 - **Propose a feature** or a new document type ("Feature request" template). For large changes (a new pipeline, OCR, Windows support), open an issue first so we can agree on the design.
 - **Improve the tools**: better extraction, new automatic checks, fewer manual steps.
-- **Improve the skills and the workflow**: clearer instructions, a lesson learned from a real conversion.
+- **Improve the skills and the workflow**: clearer instructions, a lesson learned from a real conversion. After a successful conversion the Coordinator offers to open this pull request for you from the lessons it collected (WORKFLOW.md section 9).
 - **Pick an item from the [roadmap](ROADMAP.md)** or an issue labelled `good first issue` / `help wanted`.
 
 ## Copyright of source documents
