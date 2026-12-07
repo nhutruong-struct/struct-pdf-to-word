@@ -12,7 +12,7 @@
       "name": "struct-pdf-to-word",
       "source": "./plugins/struct-pdf-to-word",
       "description": "Turn a PDF into a clean, standard Word document with real equations and tables, kept verbatim, with automatic checks and an independent review.",
-      "version": "2.0.0",
+      "version": "2.2.4",
       "category": "productivity",
       "homepage": "https://github.com/nhutruong-struct/struct-pdf-to-word"
     }

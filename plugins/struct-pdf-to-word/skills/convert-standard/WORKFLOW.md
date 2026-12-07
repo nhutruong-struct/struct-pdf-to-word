@@ -1,6 +1,6 @@
 # Workflow: converting a standard from PDF to Word (editorial copy)
 
-Version 2.0 – 2026-12-07. Distilled from the conversion of **TCVN 2737:2023**.
+Version 2.2 – 2026-12-07. Distilled from the conversions of **TCVN 2737:2023** and **TCVN 5574:2018**.
 
 **Input:** a standard as a PDF with a text layer (a PDF exported from Word, not a scan).
 
@@ -205,6 +205,7 @@ The list of clause numbers and Table/Figure captions must match the source exact
   ```
   - In `src.txt`, put `@EQ key` where the equation goes. The key `pPAGE_INDEX` comes from `draft.md`.
   - Leave the number column empty for unnumbered equations.
+  - Blank lines and lines starting with `#` are ignored. Only the first two `|` split a line, so the LaTeX may contain `|`.
 - Typing conventions:
   - the decimal mark is a comma, as in the source;
   - lowercase words inside an equation are written `\text{khi}`;
@@ -234,6 +235,7 @@ Gate:
 - **Tables that `tables.json` reads correctly:** use `@TABLE pPAGEtN`.
   - Fix misread cells with `table_fix` in `standard.json`, as `{"wrong text": "right text"}`.
 - **Complex tables** (multi-level merged cells, math in cells, tables `tables.json` misreads badly): retype them as an `@GRID ... @ENDGRID` block (section 5).
+- **Tables printed on landscape pages** (many columns): list their captions under `landscape_tables` in `standard.json` (section 6). On a portrait page their cells break one character per line.
 - **Empty source cells** stay empty.
 - **Figures:** `@FIG key`.
   - A figure the PDF splits into several pieces is declared under `merge_figs` in `standard.json`, then run:
@@ -265,14 +267,14 @@ venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx ou
 4. export the PDF;
 5. close the file.
 
-On the first run macOS asks whether Word may access the folder: allow it. If it hangs because Word has a dialog open, close every document in Word and run it again.
+On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name, so two work folders can be finalized one after the other without closing each other's document.
 
 Run the full set of checks:
 
 | Check | Command | Passes when |
 |---|---|---|
 | Wording, numbers | `venv/bin/python qa/textdiff.py out_f.docx` | The script filters noise itself. **Open the PDF and look at every `REVIEW` line by hand**, and write the conclusion in `HANDOFF.md`. Never skip one because it "looks like noise". Real noise is usually text inside figures, or a "Bảng … (kết thúc)" line |
-| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0` |
+| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`). Lines with `[relation]`, `[paren]`, `[symbol]`, `[dash]` come from spacing rules: a relation sign without spaces, a word glued to "(" or ")", a word glued to a symbol or a prime, a dash glued to a word ("−theo"). Fix them in `src.txt` where the source image shows a space; a sweep of `src.txt` for the same pattern usually finds more |
 | Structure | `venv/bin/python qa/structure.py out_f.docx` | `differences 0` |
 | Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
 | Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |
@@ -325,9 +327,10 @@ After the user approves parts (b) and (c):
 | `LEGH CHÚ DẪN:` / `LEG 1 – …` | Figure legend |
 | `SYM $F$ Tải trọng` | One line of the list of symbols |
 | `TERM 3.1.1` + `TERMNAME **Name** (english), $X$` | Term |
-| `@EQ key` | Equation, LaTeX taken from `eqs.txt` |
-| `@MATH (number) LaTeX` | Display equation typed inline |
-| `@FIG key` | Figure cropped from the PDF |
+| `@EQ key` | Equation, LaTeX taken from `eqs.txt`. Options after the key: `left` or `left=<cm>` (flush left with that indent, default 1.0 cm, for an unnumbered formula the source does not centre), `pt=<size>` (smaller font for a formula wider than the line; the number keeps the body size), e.g. `@EQ p71_1 left`, `@EQ p111_2 pt=10.5` |
+| `@MATH (number) LaTeX` | Display equation typed inline. Options in brackets: `@MATH[left=0.5,pt=10.5] (n) LaTeX` |
+| `@FIG key` | Figure cropped from the PDF. `@FIG key scale=0.9` shrinks it, e.g. so that it fits under the text above instead of leaving half a page empty |
+| `@NEWPAGE` | The next paragraph, heading or table starts a new page (for example the bibliography, where the source starts a new page) |
 | `@TABLE key` | Table taken from `tables.json` |
 | `@GRID 1.6,1,1 H=1` … `@ENDGRID` | Hand-typed table |
 | `@RULE …`, `@SKIP …` | Ignored |
@@ -373,10 +376,12 @@ A | 0,15 | 198,12 | 1/8 | 0,80 | 1/9
 | `header_y`, `footer_y` | Text above `header_y` (header) or below `footer_y` (page number) is ignored; pt coordinates on a portrait page | `50`, `788` (TCVN 5574:2018: `60`, `782`) |
 | `glue_split` | Glued words specific to this standard | `{"giátrị": "giá trị"}` |
 | `table_fix` | Fixes for misread table cells | |
-| `merge_figs` | Figures to merge from several pieces: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}` | |
-| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}}` | Tables 4, F.10 |
+| `merge_figs` | Figures to merge from several pieces, by caption prefix: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}`. The value is `null`, or the text of a label printed above the first piece where the picture must start. Sub-captions between the pieces go into the picture; legends (`LEGH`/`LEG`) and notes below stay text | |
+| `landscape_tables` | Tables the source prints on landscape pages, by caption prefix. A list item groups consecutive tables into one landscape section; each table takes its continuation captions, unit line and notes with it. The caption prefix matches whole numbers only ("Bảng 1" does not match "Bảng 10") | `["Bảng 10", ["Bảng 6", "Bảng 7"]]` (TCVN 5574:2018) |
+| `landscape_table_pt` | Font size of the landscape tables (`null`: the normal table size) | `9` (TCVN 5574:2018, 24 columns) |
+| `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it; a `structure` key is "source -> docx" of one `structure.py` difference, for a heading number the user approved correcting) | Tables 4, F.10 |
 
-To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` at the top of `scripts/build.py`.
+To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` (landscape pages: `LM_L…`) at the top of `scripts/build.py`.
 
 ---
 
@@ -403,3 +408,27 @@ To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` a
 
   The line reporting the lost "(xem F.19)" was already in the `textdiff.py` output, but was dismissed as noise. That is why phase 5 must be a separate session and every `REVIEW` line must be checked by hand.
 - **Text inside figures** is part of an image cropped from the source and cannot be edited. This is an accepted limitation.
+
+---
+
+## 8. Lessons from TCVN 5574:2018
+
+These apply to any document; the 5574 cases are only the examples.
+
+- **Equations: pick the LaTeX that gives the right OMML.**
+  - Write a bar over a symbol as `\bar{M}`, never `\overline{M}`: `\overline` becomes an accent with U+2015, which Word draws as a line *through* the letter. `\bar` gives `m:bar`, a real overbar.
+  - Other accents (arc ν̑, tilde γ̃) are typed as the combining character after the letter (U+0311, U+0303); `\hat` or `\overparen` come out as a limit, not an accent.
+  - Check brackets made with `\left( … \right)` on the PDF; when the size looks wrong, type the brackets plainly.
+- **Measure the page geometry in phase 0**, before extracting: `page_offset` (printed page = PDF page + offset; 2 in 5574, so inner and outer margins swapped), `header_y` and `footer_y` (60 and 782 in 5574). Wrong values leave the running header and page numbers in the text, and each one becomes a `REVIEW` line in every later phase.
+- **Layout that the source needs goes into options, not patch scripts.** 5574 needed landscape tables, flush-left unnumbered formulas, a smaller font for one wide formula and a page break before the bibliography; phase 4 first patched `out.docx` with scripts in `ex/`. Use the options instead (`landscape_tables`, `@EQ key left`, `pt=`, `@NEWPAGE`, `@FIG key scale=`, sections 5 and 6), and report anything still missing as a tool defect for the plugin.
+- **If a work folder does need a patch script, the rebuild order is part of the document.** Run `scripts/build.py` → every patch in `ex/`, in a fixed order → `scripts/finalize.sh`, from one script (for example `ex/rebuild.sh`), and write that command in `HANDOFF.md`. A later session that rebuilds with the plain command silently loses the patches. A patch may change layout only, never text.
+- **One missing space usually means a pattern.** The review of 5574 found 33 lost spaces; a sweep of `src.txt` for the same patterns found 108 more lines: a relation sign glued to a symbol or number (`$μ$= 0,01`), a digit or ")" glued to a word ("14thì", "(1/r)được"), a dash glued to a word ("−theo"), a prime glued to a word ("S′đến"). The source text layer is split around inline formulas, so the comparison with the source misses these; `spacing.py` checks them as rules (`[relation]`, `[paren]`, `[symbol]`, `[dash]`). After every fix of this kind, sweep `src.txt` for the same pattern.
+- **A dash that explains a symbol is "–" (U+2013), a minus is "−" (U+2212).** "$e_0$ – theo 8.1.2.2.4" is an explanation dash with spaces; "h − a" is subtraction. Keep what the page shows.
+- **Look-alike letters from other scripts.** The 5574 text layer had Cyrillic "В" and "С" for Latin B and C in concrete classes ("В25"). Replacing them is a normalization: part (b), with the user's approval, then replace everywhere (`src.txt`, `tables.json`) and check that no Cyrillic letter is left.
+- **Source errors stay unless the user decides otherwise.** In 5574 the user approved fixing obvious typos listed in part (c) (for example "ISO 6394-2" for "ISO 6934-2", a heading numbered "1.1" under clause 11). Fix only those, one by one against the page image, and record each as "fixed: old → new".
+- **`gate_accept` records the exceptions checked by eye**, each with its reason, the page looked at and, for a user decision, its date (section 6):
+  - `table numbers`: a table whose numbers differ from `find_tables` for a known reason, such as a rotated page number caught in the table frame of a landscape page, a header row repeated on a continuation page, or a typo the user approved fixing;
+  - `spacing`: a token that is notation, not a lost space, such as `R_bt b` (R_bt times b);
+  - `structure`: a heading number the user approved correcting, as `"1.1 -> 11.1"`.
+  Never add an entry to make the gate pass without having looked at the page.
+- **Word needs access to the work folder.** The first `finalize.sh` run in a new folder makes Word ask for access ("Grant File Access"). Answer it in Word; `finalize.sh` stops with a message instead of hanging when the dialog is left open.

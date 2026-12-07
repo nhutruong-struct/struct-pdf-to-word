@@ -13,6 +13,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TA
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, Cm, RGBColor, Emu
+from docx.text.paragraph import Paragraph
 
 EX = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/ex"
 SRCPDF = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/src.pdf"
@@ -29,6 +30,9 @@ PAGE_W, PAGE_H = Cm(21.0), Cm(29.7)
 M_L, M_R, M_T, M_B = Cm(2.5), Cm(2.0), Cm(2.0), Cm(2.0)
 TEXT_W = PAGE_W - M_L - M_R
 TEXT_W_PT = TEXT_W / 12700
+# landscape sections for wide tables (standard.json "landscape_tables")
+LM_L, LM_R, LM_T, LM_B = Cm(1.5), Cm(1.5), Cm(2.0), Cm(1.8)
+LAND_TEXT_W = PAGE_H - LM_L - LM_R
 
 XSL = etree.XSLT(etree.parse("/Applications/Microsoft Word.app/Contents/Resources/mathml2omml.xsl"))
 MNS = "http://www.w3.org/1998/Math/MathML"
@@ -301,7 +305,7 @@ def add_runs(par, text, size=None, bold=False, italic=False):
                 add_omath(par, m, size or BODY)
             else:
                 for t, ital, vert in tokenize_math(m):
-                    r = par.add_run(t)
+                    r = par.add_run(t, style="Math Text")
                     r.italic = ital or None
                     r.bold = b or None
                     if size:
@@ -441,6 +445,10 @@ def setup_styles(doc):
     eq.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     eq.paragraph_format.tab_stops.add_tab_stop(Emu(int(TEXT_W / 2)), WD_TAB_ALIGNMENT.CENTER)
     eq.paragraph_format.tab_stops.add_tab_stop(TEXT_W, WD_TAB_ALIGNMENT.RIGHT)
+    # character style without formatting on the runs of simple $math$ (italic letters, scripts):
+    # it lets qa/spacing.py tell a symbol from a word; the page looks the same
+    mt = st.add_style("Math Text", WD_STYLE_TYPE.CHARACTER)
+    mt.hidden = False
     fig = st.add_style("Figure", WD_STYLE_TYPE.PARAGRAPH)
     fig.base_style = n
     fig.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -464,7 +472,7 @@ def setup_section(sec):
     sec.header_distance = Cm(1.0); sec.footer_distance = Cm(1.0)
 
 
-def build_header_footer(sec):
+def build_header_footer(sec, text_w=TEXT_W):
     sec.different_first_page_header_footer = False
     h = sec.header
     h.is_linked_to_previous = False
@@ -475,7 +483,7 @@ def build_header_footer(sec):
     r2 = p.add_run(CFG["header_title"]); r2.italic = True; r2.font.size = Pt(10)
     for pos in (Emu(int(Cm(8.255))), Emu(int(Cm(16.51)))):
         p.paragraph_format.tab_stops.add_tab_stop(pos, WD_TAB_ALIGNMENT.CLEAR)
-    p.paragraph_format.tab_stops.add_tab_stop(TEXT_W, WD_TAB_ALIGNMENT.RIGHT)
+    p.paragraph_format.tab_stops.add_tab_stop(text_w, WD_TAB_ALIGNMENT.RIGHT)
     p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p.paragraph_format.space_after = Pt(0)
     para_border(p, "bottom", sz=6, color="808080", space=4)
@@ -575,12 +583,17 @@ def merge_continuations(items, tables):
 TABLE_FIX = CFG["table_fix"]
 
 
+# a unit line under a bold column heading ("MPa", "kN/m", "N/mm²") does not make the row a body row
+UNIT_1 = r"(?:k|M|G)?(?:N|Pa|J|W)|kg|m|cm|mm|km|°C|rad|Hz|dB"
+UNIT = r"(?:(?:" + UNIT_1 + r")[²³]?(?:\s*[/·.]\s*(?:" + UNIT_1 + r")[²³]?)*)"
+
+
 def para_is_bold(p):
     if p["b"]:
         return True
     rest = re.sub(r"\$[^$]*\$", "", p["t"])
     rest = re.sub(r"\*\*[^*]*\*\*", "", rest)
-    return re.fullmatch(r"[\s,.;:()×x/°%²³]*(kN|kPa|m|mm|N|kg)?[\s,.;:()×x/°%²³m]*", rest) is not None
+    return re.fullmatch(r"[\s,.;:()×x/°%²³]*" + UNIT + r"?[\s,.;:()×x/°%²³m]*", rest) is not None
 
 
 def detect_header(t):
@@ -688,13 +701,39 @@ def apply_borders(tbl, hidden=frozenset()):
                 tcPr.append(b)
 
 
+def vmerge_rows(tbl):
+    """Rows that must stay with the next one because a vertically merged cell continues there.
+    Word prints the text of a merged cell only on the page where it starts, so a page break
+    inside the group leaves the cells on the next page empty."""
+    keep, start = set(), {}   # start: grid column -> first row of the open vMerge group
+    for i, tr in enumerate(tbl._tbl.findall(qn("w:tr"))):
+        col = 0
+        for tc in tr.findall(qn("w:tc")):
+            tcPr = tc.find(qn("w:tcPr"))
+            span, vm = 1, None
+            if tcPr is not None:
+                gs = tcPr.find(qn("w:gridSpan"))
+                span = int(gs.get(qn("w:val"))) if gs is not None else 1
+                vm = tcPr.find(qn("w:vMerge"))
+            if vm is not None and vm.get(qn("w:val")) != "restart" and col in start:
+                keep.update(range(start[col], i))   # rows start .. i-1 keep with the next
+            elif vm is not None:
+                start[col] = i
+            else:
+                start.pop(col, None)
+            col += span
+    return keep
+
+
 def keep_rows_together(tbl, nrows, hdr):
     """keepNext on every paragraph (vMerge continuations included) of the rows that must stay
-    with the next one: short tables whole; long ones header + 2 rows, and the last 3 rows."""
+    with the next one: short tables whole; long ones header + 2 rows, the last 3 rows, and the
+    rows of every vertically merged cell."""
+    merged = vmerge_rows(tbl)
     for i, tr in enumerate(tbl._tbl.findall(qn("w:tr"))):
         if i >= nrows - 1:
             break
-        if nrows <= 14 or i < hdr + 2 or i >= nrows - 3:
+        if nrows <= 14 or i < hdr + 2 or i >= nrows - 3 or i in merged:
             for p in tr.iter(qn("w:p")):
                 pPr = p.find(qn("w:pPr"))
                 if pPr is None:
@@ -728,11 +767,31 @@ def merge_note_rows(t):
     return dict(t, cells=cells, nrows=r + 1)
 
 
+def fit_short_cells(t, hdr, ws):
+    """Column widths (pt, summing to TEXT_W_PT) widened so that short body entries such as
+    "1 200 min." stay on one line in the output font, taking the room from columns with slack.
+    The source font is often narrower than FONT, so the PDF column widths alone make them wrap."""
+    font, pad = fitz.Font("tiro"), 2 * 70 / 20 + 2   # Times metrics; cell margins + border
+    need = [0.0] * len(ws)
+    for c in t["cells"]:
+        if c["r0"] < hdr or c["c1"] - c["c0"] != 1:
+            continue
+        for p in c["paras"]:
+            plain = re.sub(r"[*$]|[_^]\{[^}]*\}", "", p["t"]).strip()
+            if 0 < len(plain) <= 12:
+                need[c["c0"]] = max(need[c["c0"]], font.text_length(plain, fontsize=TABLE_PT) + pad)
+    short = sum(max(0.0, n - w) for n, w in zip(need, ws))
+    slack = [max(0.0, w - n) for n, w in zip(need, ws)]
+    if short == 0 or sum(slack) < short:
+        return ws
+    return [max(w, n) - (slack[k] * short / sum(slack) if w > n else 0) for k, (n, w) in enumerate(zip(need, ws))]
+
+
 def build_table(doc, t):
     t = dict(t, cells=[dict(c, paras=[dict(p, t=TABLE_FIX.get(p["t"], p["t"])) for p in c["paras"]]) for c in t["cells"]])
     t, hdr = collapse_header(t, detect_header(t))
     t = merge_note_rows(t)
-    ws = t["widths"]
+    ws = fit_short_cells(t, hdr, [w * TEXT_W_PT / sum(t["widths"]) for w in t["widths"]])
     tot = sum(ws)
     scale = TEXT_W_PT / tot
     nrows, ncols = t["nrows"], len(ws)
@@ -871,7 +930,7 @@ def crop_pixmap(pix, r):
     return out
 
 
-def add_figure(doc, name, max_w_pt=None):
+def add_figure(doc, name, max_w_pt=None, scale=1.0):
     pix = fitz.Pixmap(f"{EX}/img/{name}.png")
     if pix.alpha:
         pix = fitz.Pixmap(pix, 0)
@@ -881,7 +940,7 @@ def add_figure(doc, name, max_w_pt=None):
     data = sub.tobytes("png")
     w_pt = r.width * 72 / 300.0
     max_w = max_w_pt or TEXT_W_PT
-    w_pt = min(w_pt * 1.0, max_w)
+    w_pt = min(w_pt, max_w) * scale
     p = doc.add_paragraph(style=doc.styles["Figure"])
     p.add_run().add_picture(io.BytesIO(data), width=Pt(w_pt))
     return p
@@ -958,6 +1017,145 @@ def build_grid(doc, widths, rows, hdr):
     sp.paragraph_format.line_spacing = Pt(6)
 
 
+# ------------------------------------------------------------------ page layout
+
+def page_break_before(el):
+    """Start a body element on a new page (a table: through the first paragraph of its first cell)."""
+    p = el if el.tag == qn("w:p") else next(el.iter(qn("w:p")))
+    Paragraph(p, None).paragraph_format.page_break_before = True
+
+
+def el_text(e):
+    return "".join(t.text or "" for t in e.iter(qn("w:t")))
+
+
+def el_style(e):
+    ps = e.find(qn("w:pPr") + "/" + qn("w:pStyle"))
+    return ps.get(qn("w:val")) if ps is not None else ""
+
+
+def landscape_groups():
+    """standard.json "landscape_tables": a list whose items are a caption prefix ("Bảng 6",
+    "Table B.2") or a list of prefixes of consecutive tables that share one landscape section."""
+    return [[g] if isinstance(g, str) else list(g) for g in CFG.get("landscape_tables") or []]
+
+
+def landscape_block(ch, names, cap_style, note_style, fig_style):
+    """(first, last) body indices of a landscape group: from the caption of names[0] to the
+    caption of names[-1], then that table with what belongs to it: a right-aligned unit line,
+    continuation captions ("(tiếp theo)", "(kết thúc)") and their tables, spacer paragraphs and
+    notes.  It stops at body text, a figure, an equation or another caption."""
+    M_OMATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}oMath"
+    starts = lambda t, n: re.match(re.escape(n) + r"(?![\w.])", t.strip()) is not None
+    caps = [(i, el_text(e)) for i, e in enumerate(ch) if e.tag == qn("w:p") and el_style(e) == cap_style]
+    first = next((i for i, t in caps if starts(t, names[0])), None)
+    if first is None:
+        sys.exit(f"build.py: landscape_tables: no caption starts with {names[0]!r}")
+    pos = first
+    for n in names[1:]:
+        pos = next((i for i, t in caps if i > pos and starts(t, n)), None)
+        if pos is None:
+            sys.exit(f"build.py: landscape_tables: no caption starts with {n!r} after {names[0]!r}")
+    last, table_seen = pos, False
+    for i in range(pos + 1, len(ch)):
+        e = ch[i]
+        if e.tag == qn("w:tbl"):
+            last, table_seen = i, True
+            continue
+        if e.tag != qn("w:p") or e.find(qn("w:pPr") + "/" + qn("w:sectPr")) is not None:
+            break
+        st, t = el_style(e), el_text(e)
+        jc = e.find(qn("w:pPr") + "/" + qn("w:jc"))
+        if st == cap_style:
+            if not any(starts(t, n) for n in names):
+                break
+            continue
+        if st == fig_style or next(e.iter(qn("w:drawing")), None) is not None or e.find(".//" + M_OMATH) is not None:
+            break
+        if st == note_style or not t.strip():
+            if table_seen:
+                last = i
+            continue
+        if jc is not None and jc.get(qn("w:val")) == "right":   # "@R" unit line above a table
+            continue
+        break
+    if not table_seen:
+        sys.exit(f"build.py: landscape_tables: no table after the caption {names[-1]!r}")
+    return first, last
+
+
+def landscape_table(tbl, f, size_pt):
+    """Widen a table from the portrait to the landscape text width; optional smaller font."""
+    for e in tbl.iter(qn("w:gridCol"), qn("w:tcW"), qn("w:tblW")):
+        if e.tag == qn("w:gridCol") or e.get(qn("w:type")) == "dxa":
+            e.set(qn("w:w"), str(int(round(int(e.get(qn("w:w"))) * f))))
+    if size_pt:
+        for e in tbl.iter(qn("w:sz"), qn("w:szCs")):
+            if e.get(qn("w:val")) in (str(int(TABLE_PT * 2)), str(int(NOTE_PT * 2))):
+                e.set(qn("w:val"), str(int(round(size_pt * 2))))
+        for e in tbl.iter(qn("w:left"), qn("w:right")):
+            if e.getparent().tag == qn("w:tblCellMar"):
+                e.set(qn("w:w"), "40")
+
+
+def section_break(sect):
+    """An empty, minimal-height paragraph that ends a section with the given sectPr."""
+    p = OxmlElement("w:p")
+    ppr = OxmlElement("w:pPr")
+    sp = OxmlElement("w:spacing")
+    for k, v in (("w:before", "0"), ("w:after", "0"), ("w:line", "20"), ("w:lineRule", "exact")):
+        sp.set(qn(k), v)
+    ppr.append(sp)
+    ppr.append(sect)
+    p.append(ppr)
+    return p
+
+
+def apply_landscape(doc):
+    """Put the tables listed in standard.json "landscape_tables" on A4 landscape pages, as the
+    source prints them.  Layout only: no text changes.  "landscape_table_pt" sets their font size."""
+    groups = landscape_groups()
+    if not groups:
+        return
+    body = doc.element.body
+    final = body.find(qn("w:sectPr"))
+    ch = list(body)
+    sid = lambda name: doc.styles[name].style_id
+    blocks = sorted(landscape_block(ch, g, sid("Caption TCVN"), sid("Note"), sid("Figure")) for g in groups)
+    for (a0, a1), (b0, b1) in zip(blocks, blocks[1:]):
+        if b0 <= a1:
+            sys.exit("build.py: landscape_tables: two groups overlap; list consecutive tables in one group")
+    f = LAND_TEXT_W / TEXT_W
+    size = CFG.get("landscape_table_pt")
+    for first, last in reversed(blocks):
+        for k in range(first, last + 1):
+            if ch[k].tag == qn("w:tbl"):
+                landscape_table(ch[k], f, size)
+        land = deepcopy(final)
+        for tag in ("w:headerReference", "w:footerReference", "w:pgNumType", "w:titlePg"):
+            for e in land.findall(qn(tag)):
+                land.remove(e)
+        pg = land.find(qn("w:pgSz"))
+        pg.set(qn("w:w"), str(int(PAGE_H / 635))); pg.set(qn("w:h"), str(int(PAGE_W / 635)))
+        pg.set(qn("w:orient"), "landscape")
+        mar = land.find(qn("w:pgMar"))
+        for k, v in (("top", LM_T), ("bottom", LM_B), ("left", LM_L), ("right", LM_R)):
+            mar.set(qn("w:" + k), str(int(v / 635)))
+        ch[last].addnext(section_break(land))
+        ch[first].addprevious(section_break(deepcopy(final)))   # ends the portrait part before
+    # page numbering restarts only in the first section that set it; later sections continue
+    seen = False
+    for sp in body.iter(qn("w:sectPr")):
+        for pn in sp.findall(qn("w:pgNumType")):
+            if seen:
+                sp.remove(pn)
+            seen = True
+    for sec in doc.sections:
+        if sec.page_width > sec.page_height:
+            build_header_footer(sec, LAND_TEXT_W)
+    print(f"landscape: {len(blocks)} section(s)", ", ".join("+".join(g) for g in groups))
+
+
 # ------------------------------------------------------------------ main
 
 def load_eqs():
@@ -972,12 +1170,15 @@ def load_eqs():
     return eqs
 
 
-def add_equation(doc, tex, num):
-    """Display equation (oMathPara); a number is set with Word's '#(n)' equation-array syntax."""
+def add_equation(doc, tex, num, left=None, pt=None):
+    """Display equation (oMathPara); a number is set with Word's '#(n)' equation-array syntax.
+    left: None = centred; otherwise left-aligned with this indent in cm (an unnumbered formula
+    the source sets flush left).  pt: equation font size, for a formula wider than the line
+    (the number keeps the body size)."""
     Mn = "http://schemas.openxmlformats.org/officeDocument/2006/math"
     mk = lambda tag: etree.Element("{%s}%s" % (Mn, tag))
     om = omml_elem(tex)
-    set_math_font(om, BODY)
+    set_math_font(om, pt or BODY)
     for nary in om.iter("{%s}nary" % Mn):
         pr = nary.find("{%s}naryPr" % Mn)
         if pr is None:
@@ -987,6 +1188,9 @@ def add_equation(doc, tex, num):
             ll = mk("limLoc"); pr.insert(0, ll)
         ll.set("{%s}val" % Mn, "undOvr")
     para = mk("oMathPara")
+    if left is not None:
+        ppr = mk("oMathParaPr"); para.append(ppr)
+        jc = etree.SubElement(ppr, "{%s}jc" % Mn); jc.set("{%s}val" % Mn, "left")
     o = mk("oMath"); para.append(o)
     if num:
         ea = mk("eqArr"); o.append(ea)
@@ -1007,8 +1211,30 @@ def add_equation(doc, tex, num):
         for ch in list(om):
             o.append(ch)
     p = doc.add_paragraph(style=doc.styles["Equation"])
+    if left is not None:
+        p.paragraph_format.left_indent = Cm(left)
     p._p.append(etree.fromstring(etree.tostring(para)))
     return p
+
+
+def directive_opts(line):
+    """Options of an @EQ / @FIG line: the `name=value` and bare-word tokens after the key and
+    before a `%%` comment ("[499x34]" size notes are ignored)."""
+    opts = {}
+    for tok in line.split("%%")[0].split()[2:]:
+        if tok.startswith("["):
+            continue
+        k, _, v = tok.partition("=")
+        opts[k] = v
+    return opts
+
+
+def eq_layout(opts):
+    """(left, pt) of add_equation from @EQ options: `left` or `left=<indent cm>`, `pt=<size>`."""
+    left = None
+    if "left" in opts:
+        left = float(opts["left"]) if opts["left"] else 1.0
+    return left, (float(opts["pt"]) if opts.get("pt") else None)
 
 
 LIST_RE = re.compile(r"^([a-zđ]\)|\d+\)|–|-|−|•)\s+(.*)$")
@@ -1060,7 +1286,12 @@ def main():
     i = 0
     last_was_fig = False
     fig_state = False
+    doc_body = doc.element.body
+    new_page = None          # index of the body element that @NEWPAGE puts on a new page
     while i < len(items):
+        if new_page is not None and len(doc_body) - 1 > new_page:   # last child is the final sectPr
+            page_break_before(doc_body[new_page])
+            new_page = None
         kind, val = items[i]
         i += 1
         sv = str(val)
@@ -1094,6 +1325,9 @@ def main():
             continue
         if line.startswith("@RULE") or line.startswith("@SKIP"):
             continue
+        if line.strip() == "@NEWPAGE":
+            new_page = len(doc_body) - 1
+            continue
         if line.startswith("#A "):
             # appendix: "#A Phụ lục X | (quy định) | Title"
             parts = [x.strip() for x in line[3:].split("|")]
@@ -1118,17 +1352,19 @@ def main():
             name = line.split()[1]
             if name in eqs:
                 num, tex = eqs[name]
-                add_equation(doc, tex, num)
+                add_equation(doc, tex, num, *eq_layout(directive_opts(line)))
             else:
                 p = doc.add_paragraph(f"[[missing eq {name}]]")
             continue
-        if line.startswith("@MATH "):
-            mm = re.match(r"@MATH (\([^)]*\))?\s*(.*)$", line)
-            add_equation(doc, mm.group(2), mm.group(1) or "")
+        if line.startswith(("@MATH ", "@MATH[")):
+            # "@MATH[left=1.0,pt=10.5] (n) LaTeX": options as for @EQ, comma-separated
+            mm = re.match(r"@MATH(?:\[([^\]]*)\])?\s+(\([^)]*\))?\s*(.*)$", line)
+            opts = dict(o.strip().partition("=")[::2] for o in (mm.group(1) or "").split(",") if o.strip())
+            add_equation(doc, mm.group(3), mm.group(2) or "", *eq_layout(opts))
             continue
         if line.startswith("@FIG "):
             parts = line.split()
-            add_figure(doc, parts[1])
+            add_figure(doc, parts[1], scale=float(directive_opts(line).get("scale") or 1.0))
             continue
         if line.startswith("@IMG "):
             parts = line.split()
@@ -1254,6 +1490,9 @@ def main():
         p = doc.add_paragraph()
         add_runs(p, line)
 
+    if new_page is not None and len(doc_body) - 1 > new_page:
+        page_break_before(doc_body[new_page])
+    apply_landscape(doc)
     # main body uses the same section setup; settings
     settings = doc.settings.element
     for cs in settings.iter(qn("w:compatSetting")):

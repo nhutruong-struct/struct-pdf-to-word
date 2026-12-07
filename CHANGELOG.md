@@ -2,6 +2,61 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.4 – 2026-12-07
+
+- `WORKFLOW.md` section 8, "Lessons from TCVN 5574:2018", written for any document: `\bar` instead of `\overline`, combining accents, measuring the page geometry in phase 0, layout options instead of patch scripts, the rebuild order when a patch script is still needed, sweeping `src.txt` after a lost space, dash versus minus, look-alike Cyrillic letters, fixing source typos only on the user's decision, and how to use `gate_accept` (`table numbers`, `spacing`, `structure`).
+
+## 2.2.3 – 2026-12-07
+
+- `scripts/merge_figs.py` works on figures with a legend: the group above the caption now takes `LEGH`/`LEG` lines (before, the search stopped at them and found no pieces), and the picture ends just above the first legend or note, which stay text. Sub-captions between the pieces go into the picture as before.
+- `scripts/merge_figs.py` matches the caption with or without bold markup and skips continuation captions ("(tiếp theo)", "(kết thúc)"); the crop spans the text width of the actual page; the start text option works for any label, not only "Mặt bằng"; the new key and its rectangle are added to `rects.json` (so `textdiff.py` treats it as a figure); pieces on several pages, missing rectangles or an ambiguous caption stop with a clear message; a figure already merged is left alone, so rerunning is harmless.
+
+## 2.2.2 – 2026-12-07
+
+- `scripts/finalize.sh` no longer hangs when Word waits on a dialog (above all "Grant File Access" the first time it saves into a folder): after `FINALIZE_TIMEOUT` seconds (default 300) it stops with exit code 2 and says which folder to allow and what to close. An AppleEvent timeout or any other Word error ends with exit code 1 and Word's message.
+- `scripts/finalize.sh` gives Word's working copy a name unique to the run (`_f_<pid>.docx`), so two runs never close each other's document, and checks its arguments and that Word is installed.
+
+## 2.2.1 – 2026-12-07
+
+- `qa/textdiff.py` no longer drops every source line that lies in an equation's rectangle. Rectangles of display equations often take in the "trong đó / where …" lines and inline-symbol sentences around them, which `src.txt` keeps as text; those lines (three words or more outside the math fonts) are now compared. Only lines in figure rectangles (`@FIG`, `{img …}`) are dropped. On TCVN 5574:2018 the REVIEW lines fell from 405 to 356, and a word deleted from such a sentence is now shown as exactly that word instead of being hidden in a whole-line REVIEW.
+- `qa/textdiff.py` reads tabs and line breaks in the docx as spaces, so `SYM $M$<tab>Mô men` no longer reads "mmô".
+
+## 2.2.0 – 2026-12-07
+
+- `qa/spacing.py` adds spacing rules on the docx text outside math, for spaces lost where the source text layer is split around symbols and so cannot be compared: `[relation]` a relation sign (`= ≠ ≈ ≤ ≥ < >`) without a space on each side, `[paren]` a letter or digit before "(" or a letter after ")", `[symbol]` a symbol or prime glued to a word ("S′đến"), `[dash]` a "−" or "–" glued to the next word ("−theo"). Subtraction inside math ("h−a", "1−ω") is never reported. Rule lines use the same `'token' = …` format, so `gate.py` counts them and `gate_accept` → `spacing` accepts them; the existing glued-word check is unchanged.
+- `scripts/build.py` sets a character style "Math Text" (no formatting, the page looks the same) on the runs of simple `$math$`, so the checks can tell symbols from words.
+
+## 2.1.1 – 2026-12-07
+
+- `qa/eqsheet.py` skips `#` comment lines in `eqs.txt` (they stopped it with a `KeyError`) and splits a line only at its first two `|`, so the LaTeX may contain `|`.
+- `qa/eqsheet.py` crops unnumbered equations from the output correctly. It takes the display equations in `src.txt` order (`@MATH` lines included) and picks, between the neighbouring numbered equations, the formula block whose letters best match the LaTeX. Before, every unnumbered equation got the same wrong crop.
+- `qa/eqsheet.py` searches numbered equations forward from the previous one and prefers a line that is only the number, so a reference such as "theo (12)" at the end of a text line is not taken for equation (12). It reads each page once (about 5 s instead of several minutes for 170 pages).
+- A key missing from `rects.json` or an equation not found in the output no longer stops the script: it gets a red strip in the sheet and is listed at the end.
+
+## 2.1.0 – 2026-12-07
+
+Layout options that replace the per-document patch scripts of TCVN 5574:2018. Layout only: no text changes.
+
+- `scripts/build.py` puts tables on A4 landscape pages: `standard.json` → `landscape_tables` lists their caption prefixes (a nested list groups consecutive tables into one section), `landscape_table_pt` sets their font size. Column widths grow to the landscape text width; the landscape pages get their own header, and page numbers continue.
+- `@EQ key left[=<cm>]` and `@EQ key pt=<size>` (and `@MATH[left,pt=…]`): an unnumbered formula set flush left with an indent, as the source does, and a smaller font for a formula wider than the line.
+- `@FIG key scale=<f>` shrinks a figure; `@NEWPAGE` starts the next paragraph, heading or table on a new page.
+- `scripts/build.py` recognises table header rows whose unit line is not bold (`MPa`, `kN/m`, `N/mm²`; before, only `kN`, `kPa`, `m`, `mm`, `N`, `kg`). Those rows now repeat on every page and are shaded like other headers; their lines are joined into one paragraph per cell, as for every detected header.
+
+## 2.0.3 – 2026-12-07
+
+- `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
+
+## 2.0.2 – 2026-12-07
+
+- `scripts/build.py` keeps the rows of a vertically merged table cell on one page. Word prints a merged cell's text only where it starts, so a page break inside the group left the cells on the next page empty.
+- `scripts/build.py` widens table columns whose short entries (up to 12 characters, such as "1 200 min.") would wrap in Times New Roman, taking the room from columns with slack. Only column widths change, never text.
+
+## 2.0.1 – 2026-12-07
+
+- `qa/spacing.py` no longer reports a symbol and its subscript or superscript as glued words (`L_y` read as "Ly", `s_w/h_0`, `h_0/2`), in Word equations and in text runs with a subscript or superscript. A letter right after a script is still reported, since it may be a lost space.
+- `qa/spacing.py` no longer reports a hyphen at a source line break (`4301-` / `1:1986`).
+- `qa/gate.py` accepts spacing exceptions checked by eye: `gate_accept` → `spacing` → `{"<glued token>": "reason"}`, shown as `ACCEPTED`.
+
 ## 2.0.0 – 2026-12-07
 
 First public release, as `struct-pdf-to-word`.
