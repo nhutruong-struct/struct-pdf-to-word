@@ -2,6 +2,10 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.2.4 – 2026-12-07
+
+- `WORKFLOW.md` section 8, "Lessons from TCVN 5574:2018", written for any document: `\bar` instead of `\overline`, combining accents, measuring the page geometry in phase 0, layout options instead of patch scripts, the rebuild order when a patch script is still needed, sweeping `src.txt` after a lost space, dash versus minus, look-alike Cyrillic letters, fixing source typos only on the user's decision, and how to use `gate_accept` (`table numbers`, `spacing`, `structure`).
+
 ## 2.2.3 – 2026-12-07
 
 - `scripts/merge_figs.py` works on figures with a legend: the group above the caption now takes `LEGH`/`LEG` lines (before, the search stopped at them and found no pieces), and the picture ends just above the first legend or note, which stay text. Sub-captions between the pieces go into the picture as before.
