@@ -57,7 +57,7 @@ for i, p in enumerate(src):
     for b in p.get_text('dict')['blocks']:
         for l in b.get('lines', []):
             bb = fitz.Rect(l['bbox'])
-            if bb.y1 < CFG["header_y"] or bb.y0 > CFG["footer_y"]:   # header / footer
+            if stdcfg.in_header_footer(CFG, p, bb, ''.join(sp['text'] for sp in l['spans']), pno):   # header / footer
                 continue
             inside = lambda rs: any(r.intersects(bb) and (r & bb).get_area() > 0.5 * bb.get_area() for r in rs)
             if inside(rects):

@@ -37,3 +37,32 @@ def load():
     if not cfg["doc_title"]:
         cfg["doc_title"] = cfg["code"] + (" – " + cfg["header_title"] if cfg["header_title"] else "")
     return cfg
+
+
+
+def in_header_footer(cfg, page, bbox, text="", pno=None):
+    """True if a text box (a line or a word) of page `page` is the running header or footer.
+
+    Portrait pages: the box ends above header_y or starts below footer_y.
+    Landscape pages (a book page printed turned, as for a wide table): header_y and footer_y are
+    portrait coordinates and do not apply.  Such pages carry the header and page number at
+    varying places, often twice (along the long side and, as vertical text, along the short side).
+    There a box is dropped when its text is the header (the document code or a word of it) or the
+    printed page number (pno + page_offset, pno 1-based), and it lies near an edge of the page
+    (within the larger header/footer band plus 30 pt)."""
+    hy, fy = float(cfg["header_y"]), float(cfg["footer_y"])
+    w, h = page.rect.width, page.rect.height
+    x0, y0, x1, y1 = bbox[:4]
+    if w <= h:
+        return y1 < hy or y0 > fy
+    t = " ".join(text.split())
+    if not t:
+        return False
+    code = cfg["code"]
+    marks = set(code.split()) | {code}
+    if pno is not None:
+        marks.add(str(pno + int(cfg["page_offset"])))
+    if t not in marks and not t.startswith(code):
+        return False
+    edge = max(hy, w - fy) + 30   # w is the portrait page height here
+    return min(x0, y0, w - x1, h - y1) < edge
