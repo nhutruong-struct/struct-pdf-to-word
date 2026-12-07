@@ -1,128 +1,215 @@
 # Changelog
 
-All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
+
+Each release has an optional one-line summary, then its changes under **Added** (new features, scripts, options), **Changed** (improvements to existing behaviour, docs and workflow changes) and **Fixed** (bugs); **Removed**, **Deprecated** and **Security** appear only when needed. Every pull request adds its line under `## Unreleased`; a release renames that section to the version, and the GitHub release notes are that section verbatim (see [CONTRIBUTING.md → Releasing](CONTRIBUTING.md#releasing)).
+
+## Unreleased
+
+### Changed
+
+- `README.md`, `CONTRIBUTING.md` and `ROADMAP.md` rewritten for 2.6.1: status and limits, one-step install, the unattended Coordinator, the phases table with agent, model and effort, outputs, token notes, troubleshooting; the contribution and release process; what 2.0–2.6.1 delivered and what is still open.
+- `CHANGELOG.md` follows Keep a Changelog: every release regrouped under Added, Changed and Fixed, and an `## Unreleased` section that each pull request adds its line to. `CONTRIBUTING.md`, `AGENTS.md` and the pull request template say so.
 
 ## 2.6.1 – 2026-12-08
 
-- `qa/textdiff.py`, `qa/spacing.py` and `qa/reviewsheet.py` drop the running header and page number of landscape pages too. Those pages carry them at varying places, often twice (along the long side and as vertical text along the short side), where the portrait `header_y`/`footer_y` bands do not apply; they are now recognised by their text (the document code, the printed page number) near the page edge (`stdcfg.in_header_footer`). On TCVN 5574:2018 this removes the `REVIEW` lines made of "tcvn 5574 2018" and page numbers on the landscape table pages, and `reviewsheet.py` no longer crops those pages at the header.
-- Parallel phase 5 reviewers no longer overwrite each other's files: with `QA_OUT_SUFFIX=part<K>` the check and gate outputs go to `qa/out/<check>.part<K>.txt` (and `reviewsheet.py` reads that `textdiff` file by default); `qa/eqsheet.py` takes `--prefix` (default `qa/eq`) and `--pages A-B`, so a part only gets the equations on its pages. `review-standard` tells each part to use them.
+### Added
+
+- With `QA_OUT_SUFFIX=part<K>` the check and gate outputs go to `qa/out/<check>.part<K>.txt` (and `reviewsheet.py` reads that `textdiff` file by default).
+- `qa/eqsheet.py` takes `--prefix` (default `qa/eq`) and `--pages A-B`, so a part only gets the equations on its pages.
+
+### Changed
+
 - The plugin README has the one-step install line.
+
+### Fixed
+
+- `qa/textdiff.py`, `qa/spacing.py` and `qa/reviewsheet.py` drop the running header and page number of landscape pages too. Those pages carry them at varying places, often twice (along the long side and as vertical text along the short side), where the portrait `header_y`/`footer_y` bands do not apply; they are now recognised by their text (the document code, the printed page number) near the page edge (`stdcfg.in_header_footer`). On TCVN 5574:2018 this removes the `REVIEW` lines made of "tcvn 5574 2018" and page numbers on the landscape table pages, and `reviewsheet.py` no longer crops those pages at the header.
+- Parallel phase 5 reviewers no longer overwrite each other's files: `review-standard` tells each part to use `QA_OUT_SUFFIX` and the `eqsheet.py` `--prefix` and `--pages` options above.
 
 ## 2.6.0 – 2026-12-07
 
-Token efficiency, without loosening a check. Measured on the 10 transcripts of the TCVN 5574:2018 run: about 250M input tokens (98 % cache reads) and 0.9M output; every session started at 73–79k tokens before any work; phases averaged 200–240k tokens of context per turn with peaks near 365k; phases 2, 3 and 5 opened 148, 80 and 159 images; Bash output was 130–255k characters per phase; the Coordinator ran on Opus for 272 turns (22 % of the total).
+Token efficiency, without loosening a check. Measured on the 10 transcripts of the TCVN 5574:2018 run: about 250M input tokens (98 % cache reads) and 0.9M output; every session started at 73–79k tokens before any work; phases averaged 200–240k tokens of context per turn with peaks near 365k; phases 2, 3 and 5 opened 148, 80 and 159 images; Bash output was 130–255k characters per phase; the Coordinator ran on Opus for 272 turns (22 % of the total). Models are unchanged: phases 2, 3a, 4b and 5 stay on Opus, high.
 
-- **Agents load only the tools they use.** The three agents get a `tools:` allowlist (`Bash, Read, Edit, Write, Glob, Grep`; the reviewer without `Edit`), so they no longer load every MCP, browser and artifact tool schema, and a `maxTurns: 250` backstop. `tools/validate.py` fails an agent without `tools`.
-- **`WORKFLOW.md` is split.** It keeps the rules every phase shares (phases and gate, verbatim rules, a new section 3 on the context budget) and an index; each phase has its own file in `skills/convert-standard/phases/` (`phase-0.md` … `phase-6.md`), and the `src.txt` syntax, `standard.json` keys, lessons, setup and orchestration and the feedback procedure moved to `reference/`. An agent reads `WORKFLOW.md` (13 kB, was 40 kB) and its phase file (1–3 kB), and a reference file only when the phase file points to it. Content is unchanged apart from the new rules below. `validate.py` checks that every phase file and every `phases/` or `reference/` file the docs name exists.
-- **Check output goes to files.** `textdiff.py`, `tabcmp.py`, `spacing.py` and `charset.py` write their full output to `qa/out/<check>.txt` and print the counts and the first 20 problem lines (new `qa/outfile.py`); `--all` prints everything as before. `qa/gate.py` runs them with `--all` and parses the same output, shows at most 6 detail lines per CHECK, writes its full output to `qa/out/gate-<phase>.txt` and takes `--all` too. The `CHECK` / `GATE` lines are unchanged. On TCVN 5574, `textdiff.py` prints 1.7k characters instead of 28k. `tabcmp.py` ends with a `tables:` count line.
+### Added
+
 - **New `qa/reviewsheet.py`**: like `eqsheet.py` for equations, composite images of the source crop beside the output crop, 8 places per image at 100 dpi (about 1500 px wide), for the `REVIEW` lines of `qa/out/textdiff.txt` (`--ids`, `--pages`) or for any list of places (`p<page> | text [| output text] [# label]`, for review findings). Places are found by token voting; the output side follows the page offset of earlier matches. On TCVN 5574 it turns 356 `REVIEW` lines into 45 images in about 15 s. Phases 4b and 5 use the sheets, and every phase now looks at crops (`zoom.py`, sheets) and opens a whole page only when a crop is not enough.
-- **`REVIEW` conclusions move out of `HANDOFF.md`** into `qa/review_conclusions.tsv`: one row per id, `id <tab> page <tab> noise|fixed|normalization|deviation <tab> reason`. Gate 4b counts them there, fails on a malformed row, and lists `deviation` rows as MANUAL (they belong in part (a)). Conclusions already in `HANDOFF.md` (work folders from before 2.6.0) still count. On TCVN 5574 they were 418 of the 757 lines of `HANDOFF.md`. `setup.sh` now refreshes only `qa/*.py`, so a rerun keeps `qa/review_conclusions.tsv`, `qa/out/` and the sheets.
-- **Slim `HANDOFF.md` template**: status (with one line of MANUAL conclusions), source counts, `## Continue here`, parts (a)(b)(c), `## Run decisions`, `## Lessons for the plugin`, `## Usage`.
-- **Phase 4b is chunked by page range** for long standards, like 2, 3a and 3b: `qa/gate.py 4b --pages A-B` checks only the `REVIEW` lines on those pages; the last chunk runs the full gate.
-- **Long agents hand over.** After about 150 turns an agent stops at a clean point, writes `## Continue here` in `HANDOFF.md` (the reviewer in its report file) and reports `Status: CONTINUE`; the Coordinator starts a fresh agent for the rest. PHASE REPORTs stay under about 30 lines, with details in files.
 - **New `scripts/sweep.py`**: regex find/replace over `ex/src.txt` and the cell texts of `ex/tables.json`, with a dry run listing every hit with context and a number, `--apply` (or `--apply --select 1,3-5`), a `.bak-sweep` backup and a log in `qa/out/sweep.log`. For pattern fixes (lost spaces, look-alike letters) instead of one hand edit after another; the verbatim rules still apply.
 - **New `qa/usage.py`**: summarizes the Claude Code transcripts of a work folder (or any folder), one row per session and per agent (from `<session>/subagents/`, labelled by the Agent `description`): model, turns, context at the start and at the peak, input with cache reads, output, images, minutes; `--tools` adds tool output per tool, `--handoff` writes the table to `HANDOFF.md` → `## Usage`. The Coordinator names each agent by its phase and chunk and puts the table in its final report.
+- **Phase 4b is chunked by page range** for long standards, like 2, 3a and 3b: `qa/gate.py 4b --pages A-B` checks only the `REVIEW` lines on those pages; the last chunk runs the full gate.
+- **Long agents hand over.** After about 150 turns an agent stops at a clean point, writes `## Continue here` in `HANDOFF.md` (the reviewer in its report file) and reports `Status: CONTINUE`; the Coordinator starts a fresh agent for the rest. PHASE REPORTs stay under about 30 lines, with details in files.
+
+### Changed
+
+- **Agents load only the tools they use.** The three agents get a `tools:` allowlist (`Bash, Read, Edit, Write, Glob, Grep`; the reviewer without `Edit`), so they no longer load every MCP, browser and artifact tool schema, and a `maxTurns: 250` backstop. `tools/validate.py` fails an agent without `tools`.
+- **`WORKFLOW.md` is split.** It keeps the rules every phase shares (phases and gate, verbatim rules, a new section 3 on the context budget) and an index; each phase has its own file in `skills/convert-standard/phases/` (`phase-0.md` … `phase-6.md`), and the `src.txt` syntax, `standard.json` keys, lessons, setup and orchestration and the feedback procedure moved to `reference/`. An agent reads `WORKFLOW.md` (13 kB, was 40 kB) and its phase file (1–3 kB), and a reference file only when the phase file points to it. Content is unchanged apart from the new rules in this release. `validate.py` checks that every phase file and every `phases/` or `reference/` file the docs name exists.
+- **Check output goes to files.** `textdiff.py`, `tabcmp.py`, `spacing.py` and `charset.py` write their full output to `qa/out/<check>.txt` and print the counts and the first 20 problem lines (new `qa/outfile.py`); `--all` prints everything as before. `qa/gate.py` runs them with `--all` and parses the same output, shows at most 6 detail lines per CHECK, writes its full output to `qa/out/gate-<phase>.txt` and takes `--all` too. The `CHECK` / `GATE` lines are unchanged. On TCVN 5574, `textdiff.py` prints 1.7k characters instead of 28k. `tabcmp.py` ends with a `tables:` count line.
+- **`REVIEW` conclusions move out of `HANDOFF.md`** into `qa/review_conclusions.tsv`: one row per id, `id <tab> page <tab> noise|fixed|normalization|deviation <tab> reason`. Gate 4b counts them there, fails on a malformed row, and lists `deviation` rows as MANUAL (they belong in part (a)). Conclusions already in `HANDOFF.md` (work folders from before 2.6.0) still count. On TCVN 5574 they were 418 of the 757 lines of `HANDOFF.md`. `setup.sh` now refreshes only `qa/*.py`, so a rerun keeps `qa/review_conclusions.tsv`, `qa/out/` and the sheets.
+- **Slim `HANDOFF.md` template**: status (with one line of MANUAL conclusions), source counts, `## Continue here`, parts (a)(b)(c), `## Run decisions`, `## Lessons for the plugin`, `## Usage`.
 - **Coordinator lean:** if it runs on Opus it says once that Sonnet medium is enough; work outside the conversion (plugin fixes, a release, ad-hoc layout tweaks) goes to a new session, never into the Coordinator; it reads gate output and `qa/out/` slices instead of whole files.
-- Models are unchanged: phases 2, 3a, 4b and 5 stay on Opus, high.
 
 ## 2.5.0 – 2026-12-07
 
 Phases split by the model that fits each half, earlier character checks, and page-range chunks for long standards. From the review of the TCVN 5574:2018 run: phase 4 passed its gate but the review still found 33 content deviations, 228 Cyrillic "В" stayed from phase 1 to phase 5, and one agent held 170 pages of equations or tables.
 
+### Added
+
+- **New `qa/charset.py`**: reports letters from another script inside words (Cyrillic look-alikes such as `В25`, `°С`, a lone `М`; Greek letters inside Latin or Vietnamese words in text), and control, format or private-use characters, with the source pages of each token. Reads a .docx or a text file (`ex/src.txt`, `ex/draft.md`). Real Cyrillic words, Greek letters alone or in math are not reported. `gate_accept` key `charset` accepts tokens checked by eye.
+- **Long standards (over about 80 pages):** the Coordinator runs phases 2, 3a and 3b as consecutive agents of about 60 source pages each, with `qa/gate.py <phase> --pages A-B` per chunk and the full gate after the last one, and phase 5 as 2–3 reviewer agents in parallel, each writing `REVIEW_REPORT.part<k>.md` (`review-standard --pages A-B --part k`, checked by `gate.py 5 --part k`). New `qa/review_merge.py` merges the parts into `REVIEW_REPORT.md`, renumbering the rows of (a), (b), (c), so `gate.py 5` works as before. `tabcmp.py` ends each line with the table's source pages.
+
+### Changed
+
 - **Phase 3 is split** into 3a tables (`standard-phase-opus`, high) and 3b figures (`standard-phase-sonnet`, high: `@FIG`, `merge_figs`, `scale=`). `qa/gate.py 3a` checks tables, `3b` checks that every `@FIG` / `{img}` key has its image in `ex/img/` (plus the table numbers again, without their MANUAL lines); `3` runs both.
 - **Phase 4 is split** into 4a build, automatic checks, fixes and layout (`standard-phase-sonnet`, high) and 4b, concluding every `textdiff.py` `REVIEW` line against the source page image (`standard-phase-opus`, high). `textdiff.py` ends each `REVIEW` line with an id (`[r1a2b3c]`); `qa/gate.py 4b` fails until every id has a conclusion in `HANDOFF.md`. `gate.py 4a` is everything else; `gate.py 4` runs both (before, the `REVIEW` lines were only a MANUAL line, so gate 4 now fails while a conclusion is missing). Review findings in part (a) go to 4a to fix, then 4b for the `REVIEW` lines that changed.
-- **New `qa/charset.py`**: reports letters from another script inside words (Cyrillic look-alikes such as `В25`, `°С`, a lone `М`; Greek letters inside Latin or Vietnamese words in text), and control, format or private-use characters, with the source pages of each token. Reads a .docx or a text file (`ex/src.txt`, `ex/draft.md`). Real Cyrillic words, Greek letters alone or in math are not reported. `gate_accept` key `charset` accepts tokens checked by eye.
 - **Gate 1 checks more:** besides the structure, `qa/gate.py 1` runs `spacing.py` and `charset.py` on `out.docx`, so glued words and look-alike letters are fixed before phases 2–4 build on them. On a phase-1 build of TCVN 5574 it reports 230 Cyrillic letters in 26 tokens.
-- **Long standards (over about 80 pages):** the Coordinator runs phases 2, 3a and 3b as consecutive agents of about 60 source pages each, with `qa/gate.py <phase> --pages A-B` per chunk and the full gate after the last one, and phase 5 as 2–3 reviewer agents in parallel, each writing `REVIEW_REPORT.part<k>.md` (`review-standard --pages A-B --part k`, checked by `gate.py 5 --part k`). New `qa/review_merge.py` merges the parts into `REVIEW_REPORT.md`, renumbering the rows of (a), (b), (c), so `gate.py 5` works as before. `tabcmp.py` ends each line with the table's source pages.
 - **Per-phase model and effort:** the Coordinator passes `model` and `effort` on every Agent call: 0 Sonnet medium, 1 Sonnet high, 2 Opus high, 3a Opus high, 3b Sonnet high, 4a Sonnet high, 4b Opus high, 5 Opus high, 6 Sonnet low. Before, every agent ran at the effort high of its definition.
 - `WORKFLOW.md`, the three skills, the agents, the `HANDOFF.md` template (phase rows 3a/3b/4a/4b, conclusions by id) and the README follow the new phases.
 
 ## 2.4.0 – 2026-12-07
 
+### Added
+
 - After a successful conversion, the Coordinator offers to feed what tripped the run back into the plugin: it collects the agents' `Lesson:` lines, failed gates, `gate_accept` entries and patch scripts in `ex/` in `HANDOFF.md` → `## Lessons for the plugin` during the run, sorts them at the end (tool defect, missing option, workflow lesson, one-off) and asks once whether to open a pull request, an issue, or nothing. The pull request runs as a separate session (or agent) in a clone or fork of the repository; the Coordinator never edits the plugin itself.
+- `convert-standard` offers the same after phase 6 when the phases are run by hand.
+
+### Changed
+
 - New `WORKFLOW.md` section 9 describes the procedure, including the copyright rule: no source or converted files and no more than a few words of the document's text in a pull request or issue, only the pattern, the page and a synthetic example.
-- `convert-standard` offers the same after phase 6 when the phases are run by hand. The `HANDOFF.md` template gets the `## Run decisions` and `## Lessons for the plugin` sections.
+- The `HANDOFF.md` template gets the `## Run decisions` and `## Lessons for the plugin` sections.
 
 ## 2.3.0 – 2026-12-07
 
 The Coordinator runs unattended: give it a PDF, answer one round of questions, come back to a Word file.
 
-- `coordinate-standard` runs every phase as one of the plugin's background agents, in the desktop app as in the CLI, and starts the next phase itself when the gate passes. Before, in the desktop app each phase was a new session; the app does not let a session start sessions on its own turns, so every phase waited as a card for the user to click.
+### Added
+
 - The decisions that used to stop the run are asked once at the start and written in `HANDOFF.md` under `## Run decisions`: the library folder and whether to back up and replace existing files, keeping or undoing the normalizations of part (b), keeping suspected source errors of part (c) verbatim or fixing obvious typos. The review's (b)/(c) items are handled by that policy, and the final report lists each one so it can be reversed.
+
+### Changed
+
+- `coordinate-standard` runs every phase as one of the plugin's background agents, in the desktop app as in the CLI, and starts the next phase itself when the gate passes. Before, in the desktop app each phase was a new session; the app does not let a session start sessions on its own turns, so every phase waited as a card for the user to click.
 - The run stops only when a phase fails its gate twice, an agent is blocked, part (a) is not clean after two fix rounds, or a step needs a decision the start questions did not cover. It suggests a permission mode that does not pause on every edit, keeps the Mac awake and sends a push notification where the tools exist.
 - Phase agents and the reviewer never ask the user; what they cannot settle is reported as `BLOCKED`.
 
 ## 2.2.4 – 2026-12-07
 
+### Changed
+
 - `WORKFLOW.md` section 8, "Lessons from TCVN 5574:2018", written for any document: `\bar` instead of `\overline`, combining accents, measuring the page geometry in phase 0, layout options instead of patch scripts, the rebuild order when a patch script is still needed, sweeping `src.txt` after a lost space, dash versus minus, look-alike Cyrillic letters, fixing source typos only on the user's decision, and how to use `gate_accept` (`table numbers`, `spacing`, `structure`).
 
 ## 2.2.3 – 2026-12-07
 
+### Changed
+
+- `scripts/merge_figs.py`: the start text option works for any label, not only "Mặt bằng"; the new key and its rectangle are added to `rects.json` (so `textdiff.py` treats it as a figure); pieces on several pages, missing rectangles or an ambiguous caption stop with a clear message; a figure already merged is left alone, so rerunning is harmless.
+
+### Fixed
+
 - `scripts/merge_figs.py` works on figures with a legend: the group above the caption now takes `LEGH`/`LEG` lines (before, the search stopped at them and found no pieces), and the picture ends just above the first legend or note, which stay text. Sub-captions between the pieces go into the picture as before.
-- `scripts/merge_figs.py` matches the caption with or without bold markup and skips continuation captions ("(tiếp theo)", "(kết thúc)"); the crop spans the text width of the actual page; the start text option works for any label, not only "Mặt bằng"; the new key and its rectangle are added to `rects.json` (so `textdiff.py` treats it as a figure); pieces on several pages, missing rectangles or an ambiguous caption stop with a clear message; a figure already merged is left alone, so rerunning is harmless.
+- `scripts/merge_figs.py` matches the caption with or without bold markup and skips continuation captions ("(tiếp theo)", "(kết thúc)"); the crop spans the text width of the actual page.
 
 ## 2.2.2 – 2026-12-07
 
+### Changed
+
+- `scripts/finalize.sh` checks its arguments and that Word is installed.
+
+### Fixed
+
 - `scripts/finalize.sh` no longer hangs when Word waits on a dialog (above all "Grant File Access" the first time it saves into a folder): after `FINALIZE_TIMEOUT` seconds (default 300) it stops with exit code 2 and says which folder to allow and what to close. An AppleEvent timeout or any other Word error ends with exit code 1 and Word's message.
-- `scripts/finalize.sh` gives Word's working copy a name unique to the run (`_f_<pid>.docx`), so two runs never close each other's document, and checks its arguments and that Word is installed.
+- `scripts/finalize.sh` gives Word's working copy a name unique to the run (`_f_<pid>.docx`), so two runs never close each other's document.
 
 ## 2.2.1 – 2026-12-07
+
+### Fixed
 
 - `qa/textdiff.py` no longer drops every source line that lies in an equation's rectangle. Rectangles of display equations often take in the "trong đó / where …" lines and inline-symbol sentences around them, which `src.txt` keeps as text; those lines (three words or more outside the math fonts) are now compared. Only lines in figure rectangles (`@FIG`, `{img …}`) are dropped. On TCVN 5574:2018 the REVIEW lines fell from 405 to 356, and a word deleted from such a sentence is now shown as exactly that word instead of being hidden in a whole-line REVIEW.
 - `qa/textdiff.py` reads tabs and line breaks in the docx as spaces, so `SYM $M$<tab>Mô men` no longer reads "mmô".
 
 ## 2.2.0 – 2026-12-07
 
+### Added
+
 - `qa/spacing.py` adds spacing rules on the docx text outside math, for spaces lost where the source text layer is split around symbols and so cannot be compared: `[relation]` a relation sign (`= ≠ ≈ ≤ ≥ < >`) without a space on each side, `[paren]` a letter or digit before "(" or a letter after ")", `[symbol]` a symbol or prime glued to a word ("S′đến"), `[dash]` a "−" or "–" glued to the next word ("−theo"). Subtraction inside math ("h−a", "1−ω") is never reported. Rule lines use the same `'token' = …` format, so `gate.py` counts them and `gate_accept` → `spacing` accepts them; the existing glued-word check is unchanged.
 - `scripts/build.py` sets a character style "Math Text" (no formatting, the page looks the same) on the runs of simple `$math$`, so the checks can tell symbols from words.
 
 ## 2.1.1 – 2026-12-07
 
+### Changed
+
+- `qa/eqsheet.py` reads each page once (about 5 s instead of several minutes for 170 pages).
+
+### Fixed
+
 - `qa/eqsheet.py` skips `#` comment lines in `eqs.txt` (they stopped it with a `KeyError`) and splits a line only at its first two `|`, so the LaTeX may contain `|`.
 - `qa/eqsheet.py` crops unnumbered equations from the output correctly. It takes the display equations in `src.txt` order (`@MATH` lines included) and picks, between the neighbouring numbered equations, the formula block whose letters best match the LaTeX. Before, every unnumbered equation got the same wrong crop.
-- `qa/eqsheet.py` searches numbered equations forward from the previous one and prefers a line that is only the number, so a reference such as "theo (12)" at the end of a text line is not taken for equation (12). It reads each page once (about 5 s instead of several minutes for 170 pages).
+- `qa/eqsheet.py` searches numbered equations forward from the previous one and prefers a line that is only the number, so a reference such as "theo (12)" at the end of a text line is not taken for equation (12).
 - A key missing from `rects.json` or an equation not found in the output no longer stops the script: it gets a red strip in the sheet and is listed at the end.
 
 ## 2.1.0 – 2026-12-07
 
 Layout options that replace the per-document patch scripts of TCVN 5574:2018. Layout only: no text changes.
 
+### Added
+
 - `scripts/build.py` puts tables on A4 landscape pages: `standard.json` → `landscape_tables` lists their caption prefixes (a nested list groups consecutive tables into one section), `landscape_table_pt` sets their font size. Column widths grow to the landscape text width; the landscape pages get their own header, and page numbers continue.
 - `@EQ key left[=<cm>]` and `@EQ key pt=<size>` (and `@MATH[left,pt=…]`): an unnumbered formula set flush left with an indent, as the source does, and a smaller font for a formula wider than the line.
 - `@FIG key scale=<f>` shrinks a figure; `@NEWPAGE` starts the next paragraph, heading or table on a new page.
+
+### Changed
+
 - `scripts/build.py` recognises table header rows whose unit line is not bold (`MPa`, `kN/m`, `N/mm²`; before, only `kN`, `kPa`, `m`, `mm`, `N`, `kg`). Those rows now repeat on every page and are shaded like other headers; their lines are joined into one paragraph per cell, as for every detected header.
 
 ## 2.0.3 – 2026-12-07
+
+### Added
 
 - `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
 
 ## 2.0.2 – 2026-12-07
 
-- `scripts/build.py` keeps the rows of a vertically merged table cell on one page. Word prints a merged cell's text only where it starts, so a page break inside the group left the cells on the next page empty.
+### Changed
+
 - `scripts/build.py` widens table columns whose short entries (up to 12 characters, such as "1 200 min.") would wrap in Times New Roman, taking the room from columns with slack. Only column widths change, never text.
+
+### Fixed
+
+- `scripts/build.py` keeps the rows of a vertically merged table cell on one page. Word prints a merged cell's text only where it starts, so a page break inside the group left the cells on the next page empty.
 
 ## 2.0.1 – 2026-12-07
 
+### Added
+
+- `qa/gate.py` accepts spacing exceptions checked by eye: `gate_accept` → `spacing` → `{"<glued token>": "reason"}`, shown as `ACCEPTED`.
+
+### Fixed
+
 - `qa/spacing.py` no longer reports a symbol and its subscript or superscript as glued words (`L_y` read as "Ly", `s_w/h_0`, `h_0/2`), in Word equations and in text runs with a subscript or superscript. A letter right after a script is still reported, since it may be a lost space.
 - `qa/spacing.py` no longer reports a hyphen at a source line break (`4301-` / `1:1986`).
-- `qa/gate.py` accepts spacing exceptions checked by eye: `gate_accept` → `spacing` → `{"<glued token>": "reason"}`, shown as `ACCEPTED`.
 
 ## 2.0.0 – 2026-12-07
 
 First public release, as `struct-pdf-to-word`.
 
-- Renamed the plugin from `standard-pdf-to-word` to `struct-pdf-to-word`. Commands are now `/struct-pdf-to-word:coordinate-standard`, `/struct-pdf-to-word:convert-standard` and `/struct-pdf-to-word:review-standard`.
+### Added
+
 - Published as a public repository with a Claude Code marketplace (`.claude-plugin/marketplace.json`) and a Codex marketplace (`.agents/plugins/marketplace.json`, portable `plugin.json`).
+- README, contributing guide, roadmap, issue and pull request templates, and CI (`tools/validate.py`).
+
+### Changed
+
+- Renamed the plugin from `standard-pdf-to-word` to `struct-pdf-to-word`. Commands are now `/struct-pdf-to-word:coordinate-standard`, `/struct-pdf-to-word:convert-standard` and `/struct-pdf-to-word:review-standard`.
 - Skills, agents, workflow, templates and script messages translated to English. Agents still talk to the user in the user's language, and the Vietnamese keywords the scripts match in source documents are unchanged.
 - `HANDOFF.md` template in English; the `## (a)`, `## (b)`, `## (c)` report headings checked by `qa/gate.py` are unchanged.
 - The standards library location in phase 6 is now the user's choice instead of a fixed path.
-- Added README, contributing guide, roadmap, issue and pull request templates, and CI (`tools/validate.py`).
 
 ## 1.1.0 – 2026-12-07
+
+### Added
 
 - Coordinator skill (`coordinate-standard`) running each phase as a child session, with automatic gates (`qa/gate.py`).
 - Child agents for the CLI.
 
 ## 1.0.0
 
-- First internal version, distilled from the conversion of TCVN 2737:2023.
+First internal version, distilled from the conversion of TCVN 2737:2023.
