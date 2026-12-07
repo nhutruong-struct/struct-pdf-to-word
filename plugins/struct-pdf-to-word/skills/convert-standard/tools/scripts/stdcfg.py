@@ -22,6 +22,8 @@ DEFAULTS = {
     "glue_split": {},                       # extra glued words for this standard: {"giátrị": "giá trị"}
     "table_fix": {},                        # whole-paragraph fixes for cells tables.json read wrongly
     "merge_figs": {},                       # figures to merge, see merge_figs.py
+    "landscape_tables": [],                 # tables set on landscape pages: ["Table 6", ["Table 7", "Table 8"]] (a list = consecutive tables sharing one landscape section)
+    "landscape_table_pt": None,             # font size of landscape tables, e.g. 9 for 20+ numeric columns; None keeps the normal table size
     "gate_accept": {},                      # checked-by-eye exceptions for qa/gate.py: {"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}
 }
 
