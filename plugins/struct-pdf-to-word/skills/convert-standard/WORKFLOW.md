@@ -205,6 +205,7 @@ The list of clause numbers and Table/Figure captions must match the source exact
   ```
   - In `src.txt`, put `@EQ key` where the equation goes. The key `pPAGE_INDEX` comes from `draft.md`.
   - Leave the number column empty for unnumbered equations.
+  - Blank lines and lines starting with `#` are ignored. Only the first two `|` split a line, so the LaTeX may contain `|`.
 - Typing conventions:
   - the decimal mark is a comma, as in the source;
   - lowercase words inside an equation are written `\text{khi}`;
@@ -234,6 +235,7 @@ Gate:
 - **Tables that `tables.json` reads correctly:** use `@TABLE pPAGEtN`.
   - Fix misread cells with `table_fix` in `standard.json`, as `{"wrong text": "right text"}`.
 - **Complex tables** (multi-level merged cells, math in cells, tables `tables.json` misreads badly): retype them as an `@GRID ... @ENDGRID` block (section 5).
+- **Tables printed on landscape pages** (many columns): list their captions under `landscape_tables` in `standard.json` (section 6). On a portrait page their cells break one character per line.
 - **Empty source cells** stay empty.
 - **Figures:** `@FIG key`.
   - A figure the PDF splits into several pieces is declared under `merge_figs` in `standard.json`, then run:
@@ -265,14 +267,14 @@ venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx ou
 4. export the PDF;
 5. close the file.
 
-On the first run macOS asks whether Word may access the folder: allow it. If it hangs because Word has a dialog open, close every document in Word and run it again.
+On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name, so two work folders can be finalized one after the other without closing each other's document.
 
 Run the full set of checks:
 
 | Check | Command | Passes when |
 |---|---|---|
 | Wording, numbers | `venv/bin/python qa/textdiff.py out_f.docx` | The script filters noise itself. **Open the PDF and look at every `REVIEW` line by hand**, and write the conclusion in `HANDOFF.md`. Never skip one because it "looks like noise". Real noise is usually text inside figures, or a "Bảng … (kết thúc)" line |
-| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`) |
+| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`). Lines with `[relation]`, `[paren]`, `[symbol]`, `[dash]` come from spacing rules: a relation sign without spaces, a word glued to "(" or ")", a word glued to a symbol or a prime, a dash glued to a word ("−theo"). Fix them in `src.txt` where the source image shows a space; a sweep of `src.txt` for the same pattern usually finds more |
 | Structure | `venv/bin/python qa/structure.py out_f.docx` | `differences 0` |
 | Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
 | Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |
@@ -325,9 +327,10 @@ After the user approves parts (b) and (c):
 | `LEGH CHÚ DẪN:` / `LEG 1 – …` | Figure legend |
 | `SYM $F$ Tải trọng` | One line of the list of symbols |
 | `TERM 3.1.1` + `TERMNAME **Name** (english), $X$` | Term |
-| `@EQ key` | Equation, LaTeX taken from `eqs.txt` |
-| `@MATH (number) LaTeX` | Display equation typed inline |
-| `@FIG key` | Figure cropped from the PDF |
+| `@EQ key` | Equation, LaTeX taken from `eqs.txt`. Options after the key: `left` or `left=<cm>` (flush left with that indent, default 1.0 cm, for an unnumbered formula the source does not centre), `pt=<size>` (smaller font for a formula wider than the line; the number keeps the body size), e.g. `@EQ p71_1 left`, `@EQ p111_2 pt=10.5` |
+| `@MATH (number) LaTeX` | Display equation typed inline. Options in brackets: `@MATH[left=0.5,pt=10.5] (n) LaTeX` |
+| `@FIG key` | Figure cropped from the PDF. `@FIG key scale=0.9` shrinks it, e.g. so that it fits under the text above instead of leaving half a page empty |
+| `@NEWPAGE` | The next paragraph, heading or table starts a new page (for example the bibliography, where the source starts a new page) |
 | `@TABLE key` | Table taken from `tables.json` |
 | `@GRID 1.6,1,1 H=1` … `@ENDGRID` | Hand-typed table |
 | `@RULE …`, `@SKIP …` | Ignored |
@@ -373,10 +376,12 @@ A | 0,15 | 198,12 | 1/8 | 0,80 | 1/9
 | `header_y`, `footer_y` | Text above `header_y` (header) or below `footer_y` (page number) is ignored; pt coordinates on a portrait page | `50`, `788` (TCVN 5574:2018: `60`, `782`) |
 | `glue_split` | Glued words specific to this standard | `{"giátrị": "giá trị"}` |
 | `table_fix` | Fixes for misread table cells | |
-| `merge_figs` | Figures to merge from several pieces: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}` | |
+| `merge_figs` | Figures to merge from several pieces, by caption prefix: `{"Hình D.1": null, "Hình F.5a": "Mặt bằng"}`. The value is `null`, or the text of a label printed above the first piece where the picture must start. Sub-captions between the pieces go into the picture; legends (`LEGH`/`LEG`) and notes below stay text | |
+| `landscape_tables` | Tables the source prints on landscape pages, by caption prefix. A list item groups consecutive tables into one landscape section; each table takes its continuation captions, unit line and notes with it. The caption prefix matches whole numbers only ("Bảng 1" does not match "Bảng 10") | `["Bảng 10", ["Bảng 6", "Bảng 7"]]` (TCVN 5574:2018) |
+| `landscape_table_pt` | Font size of the landscape tables (`null`: the normal table size) | `9` (TCVN 5574:2018, 24 columns) |
 | `gate_accept` | `qa/gate.py` exceptions checked by eye, with reasons: `{"table numbers": {"4": "reason"}, "spacing": {"Rbtb": "reason"}, "structure": {"1.1 -> 11.1": "reason"}}` (a `spacing` key is the glued token as `spacing.py` prints it; a `structure` key is "source -> docx" of one `structure.py` difference, for a heading number the user approved correcting) | Tables 4, F.10 |
 
-To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` at the top of `scripts/build.py`.
+To change the font, size or margins, edit `FONT`, `BODY`, `TABLE_PT`, `M_L…` (landscape pages: `LM_L…`) at the top of `scripts/build.py`.
 
 ---
 
