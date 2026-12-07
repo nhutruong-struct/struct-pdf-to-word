@@ -1,6 +1,6 @@
 ---
 name: convert-standard
-description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–4 and 6 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N it runs exactly one phase as a child session of coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
+description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–4 and 6 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N (or as a phase agent) it runs exactly one phase for coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
 argument-hint: "<file.pdf | work folder> [--phase N]"
 ---
 
@@ -55,7 +55,7 @@ Talk to the user in their language (the source standards are usually Vietnamese)
 
    Phases 0+1 and 2+3 may share a session for a short standard (under 40 pages).
 6. **After phase 4:** do not review your own work. Tell the user to open a new session with Opus 5.5 / high and run `/struct-pdf-to-word:review-standard <work folder>` (on Codex: the `review-standard` skill in a new session).
-7. **Phase 6** (only after the user has approved the review report): copy the files into the standards library as in WORKFLOW.md sections 3 and 4, phase 6, then run `zip -d '<file>.docx' '*/'`.
+7. **Phase 6** (only after the user has approved the review report, or, in a Coordinator run, after the review is clean and the `## Run decisions` policy has been applied): copy the files into the standards library as in WORKFLOW.md sections 3 and 4, phase 6, then run `zip -d '<file>.docx' '*/'`.
    - Never overwrite an existing file without asking.
    - Back up the old file before replacing it.
 
@@ -63,7 +63,7 @@ Talk to the user in their language (the source standards are usually Vietnamese)
 
 When the Coordinator starts you with `--phase N` (or the brief says "child mode"):
 - Do **exactly phase N**, and edit only the files the brief gives you. Do not move to another phase.
-- Do not ask the user content decisions. Record them in `HANDOFF.md` parts (b)/(c) and mention them in the report.
+- Do not ask the user anything: the run is unattended and nobody may be at the screen. Record content decisions in `HANDOFF.md` parts (b)/(c) and mention them in the report; what you cannot settle is `BLOCKED`.
 - Before reporting done:
   - run `venv/bin/python qa/gate.py N` until it prints `GATE N: PASS`;
   - check every `MANUAL` line by eye and write the conclusion in `HANDOFF.md`.

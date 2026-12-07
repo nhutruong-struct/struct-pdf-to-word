@@ -43,26 +43,27 @@ Splitting into sessions:
 - A short standard (under 40 pages) may combine phases 0+1 in one session and phases 2+3 in another.
 - **Phase 5 is always its own session.** On TCVN 2737 it was the separate review session that caught errors the building session had missed.
 
-### Orchestration: one Coordinator, one child session per phase
+### Orchestration: one Coordinator, one agent per phase, unattended
 
-Recommended (Claude Code): open **one Coordinator session** (Sonnet 5.5, medium) and type:
+Recommended (Claude Code, desktop app or CLI): open **one Coordinator session** (Sonnet 5.5, medium) and type:
 
 ```
 /struct-pdf-to-word:coordinate-standard "<file.pdf>"
 ```
 
 The Coordinator:
-1. Runs `setup.sh` and shows the plan.
-2. Opens a **child session** for each phase in turn, with the model and effort from the table above.
-   - In the Claude desktop app, a child is a real session; you can open it and message it directly.
-   - In the CLI, a child is one of the plugin's agents.
-3. After each child, **runs the gate itself** (`qa/gate.py <phase>`) and does not trust the child's report.
-   - Not passing: sends the defects back to that same child.
-   - Failing twice: stops and tells you.
-4. Opens a **completely fresh** independent review session (phase 5).
+1. Runs `setup.sh`, then asks **every decision once, at the start**: the library folder (and whether to back up and replace files already there), whether to keep the normalizations of part (b), and whether to keep suspected source errors of part (c) verbatim or fix obvious typos. The answers go in `HANDOFF.md` under `## Run decisions`.
+2. Runs each phase as one of the plugin's **background agents**, with the model from the table above, and starts the next phase itself as soon as the gate passes. Nobody has to click anything between phases.
+   - Not `start_session`: the desktop app does not let a session start sessions on its own turns, only show cards for the user to click.
+3. After each agent, **runs the gate itself** (`qa/gate.py <phase>`) and does not trust the agent's report.
+   - Not passing: sends the defects back to that same agent.
+   - Failing twice: stops and tells you (with a push notification where available).
+4. Runs a **completely fresh** independent review agent (phase 5).
    - Findings in part (a): sends them back to phase 4 to fix, then has the reviewer re-check exactly what was fixed.
-5. Asks you to approve parts (b) and (c). This is the only decision that needs you.
-6. After your approval: opens the phase 6 session to file the result in the library.
+   - Parts (b) and (c): applies the decisions from step 1; changes go through phase 4 and a re-check the same way.
+5. Runs phase 6 to file the result, then reports where the Word file is and what was done with each (b)/(c) item, so you can reverse any of them.
+
+For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the Mac awake. Word may ask once for access to a folder it has not saved into before.
 
 The Coordinator **never edits content itself**. Phases run **one after another**, because phases 1–4 all edit `ex/src.txt`.
 
@@ -114,7 +115,7 @@ Each output line reads `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED`; the last
 
 **Install the plugin** `struct-pdf-to-word`: see the repository `README.md`.
 It provides:
-- `/struct-pdf-to-word:coordinate-standard`: runs all phases through child sessions (Claude Code);
+- `/struct-pdf-to-word:coordinate-standard`: runs all phases unattended through the plugin's agents (Claude Code);
 - `/struct-pdf-to-word:convert-standard`: phases 0–4 and 6;
 - `/struct-pdf-to-word:review-standard`: phase 5.
 
@@ -302,7 +303,7 @@ If part (a) has findings: go back to phase 4 to fix them, then re-review exactly
 
 ### Phase 6. Deliver and file
 
-After the user approves parts (b) and (c):
+After the user approves parts (b) and (c) (in a Coordinator run: after the `## Run decisions` policy has been applied):
 1. Copy `src.pdf` to `01. ORIGINAL/<file_stem> (original).pdf` in the library (section 3).
 2. Copy `out_f.docx` and `out.pdf` to `02. FORMATTED/<file_stem> (formatted).docx/.pdf`.
 3. Run `zip -d "<file>.docx" '*/'`, because OneDrive/SharePoint may reject a .docx whose zip still has directory entries.
