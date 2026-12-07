@@ -27,6 +27,12 @@ Any change has to keep these rules. A pull request that weakens them will not be
 3. **Checks over trust.** If a phase can be checked by a script, the check belongs in `qa/` and in `qa/gate.py`. A reviewer session never edits the document it reviews.
 4. **Independent review.** The review (phase 5) always runs in a different session from the one that built the file.
 
+## Branches
+
+- `develop` is the default branch. All work lands here through pull requests.
+- `master` holds released versions only. It is updated by a pull request from `develop` at release time, and every release tag points at it.
+- Nobody pushes directly to `develop` or `master`, maintainers included: open a branch (`feature/…`, `fix/…`, `docs/…`) from `develop` and a pull request back into it.
+
 ## Development setup
 
 ```bash
@@ -95,7 +101,7 @@ Discuss it in an issue first. The expected shape:
 
 1. Bump the version in **all** of: `plugins/struct-pdf-to-word/.claude-plugin/plugin.json`, `plugins/struct-pdf-to-word/plugin.json`, and the entry in `.claude-plugin/marketplace.json`. `tools/validate.py` fails if they differ.
 2. Add an entry to `CHANGELOG.md`.
-3. Merge to `main` and create a tag `vX.Y.Z` with a GitHub release.
+3. Open a pull request from `develop` into `master`. After it is merged, tag the merge commit on `master` as `vX.Y.Z` and create a GitHub release named `vX.Y.Z`.
 
 Use semantic versioning: a renamed skill, a changed `src.txt` syntax or a changed `standard.json` key is a major version.
 

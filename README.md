@@ -31,12 +31,14 @@ A wrong number in a design standard is dangerous. Generic PDF-to-Word converters
 ### Claude Code
 
 ```bash
-claude plugin marketplace add nhutruong-struct/struct-pdf-to-word
+claude plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
 ```
 
 ```bash
 claude plugin install struct-pdf-to-word@struct-pdf-to-word
 ```
+
+`@master` installs the latest release. Leave it out to follow `develop`, the default branch where new work lands before release.
 
 Start a new Claude Code session. You now have:
 
@@ -63,7 +65,7 @@ claude plugin update struct-pdf-to-word@struct-pdf-to-word
 The repository also carries a Codex marketplace (`.agents/plugins/marketplace.json`) and a portable `plugin.json`.
 
 ```bash
-codex plugin marketplace add nhutruong-struct/struct-pdf-to-word
+codex plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
 ```
 
 Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app), and ask Codex to use the `convert-standard` skill on your PDF. Codex runs the phases by hand (`convert-standard`, then `review-standard` in a new session); the `coordinate-standard` Coordinator and the three agents need Claude Code's child sessions. If something does not work on Codex, please [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues).
@@ -73,6 +75,8 @@ Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex 
 ```bash
 git clone https://github.com/nhutruong-struct/struct-pdf-to-word.git
 ```
+
+The clone checks out `develop`. Load the plugin from it:
 
 ```bash
 claude --plugin-dir struct-pdf-to-word/plugins/struct-pdf-to-word
