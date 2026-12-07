@@ -2,6 +2,10 @@
 
 All notable changes to this project are listed here. The project uses [semantic versioning](https://semver.org/).
 
+## 2.0.3 – 2026-12-07
+
+- `qa/gate.py` accepts `structure.py` differences checked by eye under `gate_accept` → `structure` → `{"<source> -> <docx>": "reason"}`, for example a heading number misprinted in the source that the user approved correcting. Accepted differences are shown as `ACCEPTED` and no longer counted.
+
 ## 2.0.2 – 2026-12-07
 
 - `scripts/build.py` keeps the rows of a vertically merged table cell on one page. Word prints a merged cell's text only where it starts, so a page break inside the group left the cells on the next page empty.

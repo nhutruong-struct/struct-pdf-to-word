@@ -64,16 +64,25 @@ def gate_structure(docx):
     if not need(docx):
         return
     rc, out = run("qa/structure.py", docx)
+    accept = CFG.get("gate_accept", {}).get("structure", {})
     for kind in ("Clause numbers", "Captions"):
-        m = re.search(kind + r": source (\d+), docx (\d+), differences (\d+)", out)
+        m = re.search(kind + r": source (\d+), docx (\d+), differences (\d+)\n((?:  .*\n?)*)", out)
         if not m:
             check(f"structure {kind}", "FAIL", "no result: " + out.strip()[-300:])
-        else:
-            ok = m.group(3) == "0" and m.group(1) != "0"
-            detail = f"source {m.group(1)}, docx {m.group(2)}, differences {m.group(3)}"
-            if not ok:
-                detail += "\n" + "\n".join(l for l in out.splitlines() if l.startswith("  "))[:1500]
-            check(f"structure {kind}", "PASS" if ok else "FAIL", detail)
+            continue
+        bad = []
+        for l in m.group(4).splitlines():
+            d = re.match(r"  \w+: source (\[.*?\]) \| docx (\[.*?\])", l)
+            key = d and " -> ".join(", ".join(ast.literal_eval(x)) for x in d.groups())
+            if key in accept:   # e.g. "1.1 -> 11.1"
+                check(f"structure {kind} {key}", "ACCEPTED", accept[key])
+            else:
+                bad.append(l)
+        ok = not bad and m.group(1) != "0"
+        detail = f"source {m.group(1)}, docx {m.group(2)}, differences {len(bad)}"
+        if bad:
+            detail += "\n" + "\n".join(bad)[:1500]
+        check(f"structure {kind}", "PASS" if ok else "FAIL", detail)
 
 
 def gate_equations():
