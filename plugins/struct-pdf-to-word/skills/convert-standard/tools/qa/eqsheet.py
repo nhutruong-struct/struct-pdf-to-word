@@ -1,7 +1,7 @@
 """Equation comparison sheets: each ex/eqs.txt equation cropped from src.pdf (top) above the
 same equation cropped from the built PDF (bottom), five per image, written to qa/eq00.png, ...
 
-usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq]
+usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq] [--rects FILE.json ...]
 
 - --pages keeps only the equations on source (PDF) pages A to B (all are still located, so the
   output crops do not change); --prefix sets the image names (qa/eq<K>_00.png for a parallel
@@ -9,7 +9,10 @@ usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq]
 
 - eqs.txt lines are `key | (number) | LaTeX`; blank lines and lines starting with `#` are
   skipped, and only the first two `|` split a line, so the LaTeX may contain `|`.
-- The source crop is the key's rectangle in ex/rects.json.
+- The source crop is the key's rectangle in ex/rects.json. `--rects FILE.json` (repeatable) adds
+  or overrides rectangles, `{"key": [page, x0, y0, x1, y1]}` in PDF points as in rects.json: for
+  equations typed from text lines (keys with no band) or a tighter crop, without editing
+  rects.json, which `tabcmp.py` also reads.
 - A numbered equation is found in the output by its number at the right margin, searching
   forward from the previous one.  Unnumbered equations are taken in src.txt order (`@MATH`
   lines included, so they are not mistaken for one another): each is the display formula (a
@@ -169,6 +172,11 @@ def main():
         i = args.index("--prefix")
         prefix = args[i + 1]
         del args[i:i + 2]
+    extra = []
+    while "--rects" in args:
+        i = args.index("--rects")
+        extra.append(args[i + 1])
+        del args[i:i + 2]
     if "--pages" in args:
         i = args.index("--pages")
         a, b = (int(x) for x in args[i + 1].split("-"))
@@ -177,6 +185,8 @@ def main():
     src = fitz.open(S + "src.pdf")
     out = fitz.open(os.path.join(S, args[0]))
     rects = json.load(open(S + "ex/rects.json"))
+    for f in extra:
+        rects.update(json.load(open(os.path.join(S, f))))
     eqs = load_eqs(S + "ex/eqs.txt")
     items = display_items(eqs)
     hits = locate(out, items)
@@ -222,7 +232,7 @@ def main():
         o.save(os.path.join(S, f"{prefix}{g // per:02d}.png"))
     print(len(pairs))
     if no_rect:
-        print("no rect in rects.json:", ", ".join(no_rect))
+        print("no rect in rects.json" + (" or --rects" if extra else "") + ":", ", ".join(no_rect))
     if not_found:
         print("not found in the output:", ", ".join(not_found))
 

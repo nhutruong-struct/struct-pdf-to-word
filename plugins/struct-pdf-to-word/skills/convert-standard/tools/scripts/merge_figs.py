@@ -2,10 +2,11 @@
 
 usage: merge_figs.py            (run from anywhere; edits ex/src.txt, writes ex/img/m<page>_<n>.png)
 
-standard.json "merge_figs": {"<caption prefix>": option}, e.g. {"Hình D.1": null, "Hình F.5a": "Mặt bằng"}.
+standard.json "merge_figs": {"<caption prefix>": option}, e.g. {"Hình D.1": null, "Hình F.15a": "Mặt bằng"}.
 For each caption (a continuation caption "(tiếp theo)" / "(kết thúc)" is a figure of its own and
 is not matched) the group is the run of lines just above it that belong to the figure: `@FIG`
-pieces, `@C` / `> **…**` sub-captions, `@T` lines, legends (`LEGH`, `LEG`) and notes (`NOTE`).
+pieces, `@C` / `> **…**` sub-captions, plain text lines that start with a sub-figure label
+("a) …", "(b) …"), `@T` lines, legends (`LEGH`, `LEG`) and notes (`NOTE`).
 - The new picture spans the text width of the page, from the top of the first piece (or of the
   option's text, e.g. "Mặt bằng", when the figure starts with a label above the first piece) down
   to just above the first legend or note line, or to just above the caption when there is none.
@@ -27,7 +28,9 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import stdcfg
 
 CFG = stdcfg.load()
-GROUP = re.compile(r"(@FIG |@C |> \*\*|NOTE |LEGH |LEG |@T |CHÚ DẪN|\d+ – )")
+# lines that belong to a figure; a plain text line counts when it starts with a sub-figure label
+# ("a) …", "(b) …"), as when the labels of a split figure are printed as text between its pieces
+GROUP = re.compile(r"(@FIG |@C |> \*\*|NOTE |LEGH |LEG |@T |CHÚ DẪN|\d+ – |\(?[a-zđ]\) )")
 LEGEND = re.compile(r"(NOTE |LEGH |LEG |CHÚ DẪN)")
 MARGIN = 38          # pt kept clear of the page edges
 

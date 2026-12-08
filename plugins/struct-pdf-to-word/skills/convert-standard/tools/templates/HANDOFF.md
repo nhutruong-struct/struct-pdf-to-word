@@ -17,14 +17,14 @@ Workflow: WORKFLOW.md in the struct-pdf-to-word plugin (sections 1–3, then `ph
 | 0 | Prepare | Sonnet / medium | | |
 | 1 | Extraction, structure, spacing, characters | Sonnet / high | | |
 | 2 | Equations | Opus / high | | |
-| 3a | Tables | Opus / high | | |
-| 3b | Figures | Sonnet / high | | |
-| 4a | Build, automatic checks, layout | Sonnet / high | | |
-| 4b | Conclude every REVIEW line (`qa/review_conclusions.tsv`) | Opus / high | | |
-| 5 | Independent review (new session) | Opus / high | | |
-| 6 | Deliver, file | Sonnet / low | | |
+| 3 | Tables | Opus / high | | |
+| 4 | Figures | Sonnet / high | | |
+| 5 | Build, automatic checks, layout | Sonnet / high | | |
+| 6 | Conclude every REVIEW line (`qa/review_conclusions.tsv`) | Opus / high | | |
+| 7 | Independent review (new session) | Opus / high | | |
+| 8 | Deliver, file | Sonnet / low | | |
 
-Long standards: one row per page-range chunk of phases 2, 3a, 3b, 4b and per review part, e.g. `2 (pages 7–66)`.
+Long standards: one row per lane and phase of phases 2, 3, 4, 6 (each lane's own `lanes/<k>/HANDOFF.md` has the details, `lanes.py join` copies them under `## Lane notes`), e.g. `2 (lane 1, pages 7–66)`, and one per review part.
 The Status cell holds the gate result and one line of MANUAL conclusions, e.g. `GATE 2: PASS; 214 equation images compared`.
 
 ## Continue here

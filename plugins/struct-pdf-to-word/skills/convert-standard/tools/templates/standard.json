@@ -19,6 +19,8 @@
   "header_y": 50.0,
   "footer_y": 788.0,
   "glue_split": {},
+  "max_lanes": 3,
+  "no_space": [],
   "table_fix": {},
   "merge_figs": {},
   "landscape_tables": [],

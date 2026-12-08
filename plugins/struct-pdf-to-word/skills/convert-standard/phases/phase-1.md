@@ -36,7 +36,7 @@ venv/bin/python qa/structure.py out.docx
 The list of clause numbers and Table/Figure captions must match the source exactly (`differences 0`).
 
 `gate.py 1` also runs two checks on `out.docx`, so that defects are fixed here and not carried through every later phase:
-- `qa/spacing.py out.docx`: words glued by extraction and the spacing rules (as in phase 4a);
+- `qa/spacing.py out.docx`: words glued by extraction and the spacing rules (as in phase 5);
 - `qa/charset.py out.docx`: letters from another script inside a word, and invisible or private-use characters. It reports Cyrillic look-alikes (`В25` with a Cyrillic `В`, `°С` with a Cyrillic `С`, a lone Cyrillic `М` or `т`), Greek letters inside a Latin or Vietnamese word in text, and control, format or private-use characters (soft hyphen, zero-width space, Symbol-font code points such as U+F03D), each with the source pages where the same token occurs. Greek letters standing alone, with digits or in math are fine; so are real Cyrillic words such as "СНиП".
   - A look-alike letter is a normalization: record it in part (b), then replace it everywhere (`src.txt`, `tables.json`, `table_fix`) with a sweep (`venv/bin/python scripts/sweep.py 'В(\d)' 'B\1'`, dry run first, then `--apply`) and rerun until nothing is left. On TCVN 5574, 228 Cyrillic "В" stayed in the tables from phase 1 until the review.
   - Anything that is right as it is (notation typed as text, a real Cyrillic abbreviation) goes under `gate_accept` `charset` with its reason, after looking at the page.

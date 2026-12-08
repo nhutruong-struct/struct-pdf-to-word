@@ -2,11 +2,20 @@ import os
 import fitz, re, sys, collections, unicodedata
 import docx
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
+sys.path.insert(0, S + 'scripts')
+import stdcfg  # first_body_page; in a lane (lane.json) only the lane's part of src.pdf is read
+CFG = stdcfg.load()
+FIRST = int(CFG['first_body_page'])
 NUM = re.compile(r"[a-zà-ỹđ]{2,}")
 def nums(t):
     t = unicodedata.normalize('NFC', t)
     return [w for w in NUM.findall(t.lower()) if not re.search("[\u0370-\u03ff]", w)]
-CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+[ab]?)\b")
+CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+(?:\.\d+)*[ab]?)\b")   # Bảng 4, 12a, F.2, 3.1
+
+
+def is_dash_caption(s):
+    """A caption line has a dash after the number: "Bảng 3 – Title" or "Bảng 3.1 - Title"."""
+    return '–' in s or ' - ' in s
 # ---- source
 src = fitz.open(S + 'src.pdf')
 import json as _j
@@ -20,14 +29,14 @@ def is_fig(pno, bb):
 sc = collections.defaultdict(collections.Counter)
 cur = None
 for i, p in enumerate(src):
-    if i < 5: continue
-    tabs = p.find_tables().tables
+    if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+    tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
     caps = []
     for b in p.get_text('dict')['blocks']:
         for l in b.get('lines', []):
             s = ''.join(sp['text'] for sp in l['spans'])
             m = CAP.match(s)
-            if m and ('–' in s or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
+            if m and (is_dash_caption(s) or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
                 caps.append((l['bbox'][1], m.group(1)))
     for tb in sorted([t for t in tabs if not is_fig(i + 1, t.bbox)], key=lambda t: t.bbox[1]):
         prev = [c for c in caps if c[0] < tb.bbox[1]]
@@ -47,7 +56,7 @@ for el in d.element.body.iterchildren():
     if el.tag == W + 'p':
         s = ''.join(t.text or '' for t in el.iter(W + 't'))
         m = CAP.match(s)
-        if m and '–' in s:
+        if m and is_dash_caption(s):
             cur = m.group(1)
     elif el.tag == W + 'tbl':
         txt = ' '.join(t.text or '' for t in el.iter(W + 't', M + 't'))
@@ -63,14 +72,14 @@ if len(sys.argv) > 2:
     # sequences for chosen keys
     seq_s = collections.defaultdict(list); cur = None
     for i, p in enumerate(src):
-        if i < 5: continue
-        tabs = p.find_tables().tables
+        if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+        tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
         caps = []
         for b in p.get_text('dict')['blocks']:
             for l in b.get('lines', []):
                 s = ''.join(sp['text'] for sp in l['spans'])
                 m = CAP.match(s)
-                if m and ('–' in s or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
+                if m and (is_dash_caption(s) or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
                     caps.append((l['bbox'][1], m.group(1)))
         for tb in sorted([t for t in tabs if not is_fig(i + 1, t.bbox)], key=lambda t: t.bbox[1]):
             prev = [c for c in caps if c[0] < tb.bbox[1]]

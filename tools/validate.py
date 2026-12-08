@@ -115,7 +115,7 @@ for a in sorted((PLUGIN / "agents").glob("*.md")):
         err(f"{a.relative_to(ROOT)}: missing tools (allowlist)")
 
 convert = PLUGIN / "skills" / "convert-standard"
-for phase in ("0", "1", "2", "3a", "3b", "4a", "4b", "5", "6"):
+for phase in map(str, range(9)):   # phases 0-8
     if not (convert / "phases" / f"phase-{phase}.md").exists():
         err(f"missing phase file: phases/phase-{phase}.md")
 docs = [convert / "WORKFLOW.md", *convert.glob("phases/*.md"), *convert.glob("reference/*.md"),

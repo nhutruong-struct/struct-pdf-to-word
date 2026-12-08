@@ -25,6 +25,8 @@ DEFAULTS = {
     "header_y": 50.0,                       # running header ends above this y (pt): text above it is dropped
     "footer_y": 788.0,                      # page number starts below this y (pt): text below it is dropped
     "glue_split": {},                       # extra glued words for this standard: {"giátrị": "giá trị"}
+    "max_lanes": 3,                         # lanes (scripts/lanes.py) a coordinator runs at the same time
+    "no_space": [],                         # regexes for text the build's spacing rules leave as written: ["\\(\\d+\\)P"]
     "table_fix": {},                        # whole-paragraph fixes for cells tables.json read wrongly
     "merge_figs": {},                       # figures to merge: {"<caption prefix>": null | "<start text>"}, see merge_figs.py
     "landscape_tables": [],                 # tables set on landscape pages: ["Table 6", ["Table 7", "Table 8"]] (a list = consecutive tables sharing one landscape section)
@@ -71,3 +73,39 @@ def in_header_footer(cfg, page, bbox, text="", pno=None):
         return False
     edge = max(hy, w - fy) + 30   # w is the portrait page height here
     return min(x0, y0, w - x1, h - y1) < edge
+
+
+# ---- lanes: a lane is a page-range part of a long standard worked on in its own folder,
+# lanes/<k>/ in the work folder (scripts/lanes.py).  Its lane.json gives the part of the source
+# it holds: from "start" [page, y] to just before "end" [page, y] (null: the end of the document).
+# Every check reads only that part of src.pdf, so a lane's out.pdf is compared with its own pages.
+_LANE = None
+
+
+def lane():
+    """The lane.json of this folder as a dict, or {} in a whole work folder."""
+    global _LANE
+    if _LANE is None:
+        path = os.path.join(ROOT, "lane.json")
+        _LANE = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    return _LANE
+
+
+def in_lane(pno, y):
+    """True when the point (page pno, 1-based; y in pt) of src.pdf lies in this folder's part."""
+    ln = lane()
+    if not ln:
+        return True
+    start, end = ln["start"], ln.get("end")
+    if (pno, y) < (start[0], start[1]):
+        return False
+    return end is None or (pno, y) < (end[0], end[1])
+
+
+def lane_has_page(pno):
+    """True when some of page pno lies in this folder's part (a quick filter before in_lane)."""
+    ln = lane()
+    if not ln:
+        return True
+    end = ln.get("end")
+    return ln["start"][0] <= pno and (end is None or pno <= end[0])

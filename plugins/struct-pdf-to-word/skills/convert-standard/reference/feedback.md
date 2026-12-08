@@ -6,7 +6,7 @@ Every conversion trips over something: a layout the tools do not handle, a check
 
 **During the run**, keep `HANDOFF.md` → `## Lessons for the plugin` up to date: one line per trip, with the phase, what happened and how it was solved.
 
-**At the end** (after phase 6, or after the final report when there is no phase 6), look through the work folder for:
+**At the end** (after phase 8, or after the final report when there is no phase 8), look through the work folder for:
 - the `Lesson:` lines of every phase and the `## Lessons for the plugin` list;
 - steps that failed twice or were `BLOCKED`, and how they were unblocked;
 - `gate_accept` entries: each one is a check that misfired or a real exception the check could learn;

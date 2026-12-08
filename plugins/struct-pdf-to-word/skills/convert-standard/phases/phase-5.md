@@ -1,27 +1,37 @@
-# Phase 5. Independent review — Opus 5.5, high, new session
+# Phase 5. Build and automatic checks — Sonnet 5.5, high
 
 Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md) sections 1–3 first.
-
-Open a new session in the work folder and run `/struct-pdf-to-word:review-standard`. The steps are in that skill.
-
-The review session:
-- **does not read** the history of earlier sessions;
-- uses only `src.pdf`, `out_f.docx`, `out.pdf` and `HANDOFF.md`;
-- reruns every automatic check, then looks by eye at:
-  - **every** `REVIEW` line (with `qa/reviewsheet.py` sheets, as in phase 4b);
-  - **every** equation;
-  - **every** `@GRID` table;
-  - empty cells;
-  - document numbers in the normative references;
-  - the ends of sentences with inline symbols;
-- **never edits the files**. It only writes `REVIEW_REPORT.md` with parts (a)(b)(c), each finding with its page and exact place.
-
-**Long standards** (over about 80 pages): 2 or 3 reviewers run at the same time, each on a page range (`review-standard --pages A-B --part k`). Each writes `REVIEW_REPORT.part<k>.md` with the same headings and passes `qa/gate.py 5 --part k`. Then:
+Also needed: `../reference/src-syntax.md`, `../reference/standard-json.md`; in `../reference/lessons.md` the TCVN 5574 lessons on layout options, patch scripts, lost spaces, dashes and Word's folder access.
 
 ```bash
-venv/bin/python qa/review_merge.py
+venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx out_f.docx out.pdf
 ```
 
-merges the parts into `REVIEW_REPORT.md` (rows of (a), (b), (c) renumbered, nothing dropped), and `qa/gate.py 5` checks the merged report. A re-check updates the part file, then the merge runs again.
+`finalize.sh` drives Word:
+1. open the file;
+2. update the table of contents;
+3. save the .docx;
+4. export the PDF;
+5. close the file.
 
-If part (a) has findings: go back to phase 4a to fix them, then re-review every page that holds a fix, character by character over the whole page, not only the fixed spot.
+On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name and takes a lock (`FINALIZE_LOCK`, one per user), so runs from several work folders or lanes take turns in Word instead of closing each other's document: a run that finds Word busy prints `waiting for …` and waits up to 1800 s (`FINALIZE_LOCK_WAIT`), then stops with exit code 3. In a lane (`lanes/<k>/`) Word works in the work folder, which it was granted in phase 0.
+
+Run the full set of checks (`venv/bin/python qa/gate.py 5` runs them all except `tabwords.py`, `eqsheet.py` and `greek.py`). Each prints a count and its first problem lines; the full list is in `qa/out/<check>.txt`:
+
+| Check | Command | Passes when |
+|---|---|---|
+| Spacing | `venv/bin/python qa/spacing.py out_f.docx` | `glued: 0`, or every line left checked by eye and listed under `gate_accept` `spacing` (for example a symbol times a variable, `R_bt b`). Lines with `[relation]`, `[paren]`, `[symbol]`, `[dash]` come from spacing rules: a relation sign without spaces, a word glued to "(" or ")", a word glued to a symbol or a prime, a dash glued to a word ("−theo"). Fix them in `src.txt` where the source image shows a space; a sweep for the same pattern (`scripts/sweep.py`) usually finds more |
+| Characters | `venv/bin/python qa/charset.py out_f.docx` | `suspects: 0`, or every line left checked by eye and listed under `gate_accept` `charset` (as in phase 1) |
+| Structure | `venv/bin/python qa/structure.py out_f.docx` | `differences 0` |
+| Unjoined lines | `venv/bin/python qa/wraps.py` | `unjoined: 0`, or each pair checked and listed under `gate_accept` `wraps` (as in phase 1) |
+| Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
+| Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |
+| Figures | `gate.py 5` | Every figure image present (phase 4) |
+| Spacing against the source | `venv/bin/python qa/wsdiff.py out.pdf` | `spacing places: 0`: no place where only the spaces of `out.pdf` differ from the visible spaces of `src.pdf`; fix them (`no_space`, `src.txt`) or, checked on the page, list the printed `[key]` under `gate_accept` `spacing source` |
+| Layout | `scripts/pages.py` or `scripts/side2.py` at low resolution to skim pages, `scripts/zoom.py` for a closer look at one place | All table borders present, equation numbers right-aligned, no cropped figure, no stray blank page |
+
+Spaces the build adds pass `textdiff.py` (it ignores spaces) and `spacing.py` (it only finds glued words): `build.py` puts a space after ")", "," and "." before a letter and around a relation sign next to inline math. `wsdiff.py` catches them: it compares the words of both PDFs as printed, by character geometry (on TCVN 9386:2012 the build had spaced 664 "(1)P" the source prints glued; `wsdiff.py` lists such places with the key to accept or fix). Where the source prints a pattern glued, list it under `no_space` in `standard.json` (`../reference/standard-json.md`) and rebuild; do not patch `out.docx`.
+
+After any change to a `SYM` line, and for every symbol wider than about 1.5 cm, measure the gap between the symbol and its description in `out.pdf`: the symbol column is 2 cm, a longer symbol runs into the description (`../reference/lessons.md`, TCVN 9386:2012).
+
+Phase 5 may run `qa/textdiff.py out_f.docx` to fix obvious losses it can see, but the conclusions on `REVIEW` lines belong to phase 6.

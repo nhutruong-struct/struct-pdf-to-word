@@ -9,6 +9,11 @@ A source line inside a rectangle of ex/rects.json is dropped when the rectangle 
 other rectangle (equations, regions retyped as text) it is still compared when it reads as prose
 (PROSE_MIN words of two letters or more, outside the math fonts): equation rectangles often take
 in the "trong đó / where …" lines around them, which src.txt keeps as text.
+
+In a lane (lane.json, scripts/lanes.py) only the lane's part of src.pdf is compared; in lanes
+after the first the output side starts at the first paragraph after the front matter (the lane's
+cut).  Source positions stay those of the whole document, so a REVIEW id is
+the same in the lane and in the whole document unless the hunk touches the lane's edge.
 """
 import os
 import fitz, json, re, sys, difflib, unicodedata
@@ -43,7 +48,7 @@ FIG_KEYS = set(re.findall(r"^@FIG (\S+)", SRC_TXT, re.M)) | set(re.findall(r"\{i
 excl, eq_rects = {}, {}
 for name, (pno, x0, y0, x1, y1) in R.items():
     (excl if name in FIG_KEYS else eq_rects).setdefault(pno, []).append(fitz.Rect(x0, y0, x1, y1))
-stoks, sloc = [], []
+stoks, sloc, sin = [], [], []   # sin: the token is in this lane's part (always True outside a lane)
 for i, p in enumerate(src):
     pno = i + 1
     if pno < CFG["first_body_page"]:
@@ -66,23 +71,33 @@ for i, p in enumerate(src):
             s = ''.join(sp['text'] for sp in l['spans'] if not re.search('Symbol|MT Extra|Math', sp['font']))
             if inside(eq_rects.get(pno, [])) and not prose(s):
                 continue
+            mine = stdcfg.in_lane(pno, bb.y0)
             for w in toks(s):
-                stoks.append(w); sloc.append(pno)
+                stoks.append(w); sloc.append(pno); sin.append(mine)
+# a lane compares the window of its own tokens; positions (and ids) stay whole-document ones
+# lane 1 starts where the document does (first Heading 1); a later lane starts at its cut, right
+# after the front matter
+LANE = bool(stdcfg.lane()) and stdcfg.lane()["lane"] > 1
+LO = sin.index(True) if True in sin else len(sin)
+HI = len(sin) - sin[::-1].index(True) if True in sin else LO
 
 # ---- output (docx body, skip until first Heading 1)
 d = docx.Document(os.path.join(S, OUT))
 body = d.element.body
 otoks, oloc = [], []
 started = False
+breaks = 0   # in a lane: page-break-only paragraphs passed (after the TOC, after the foreword)
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 for el in body.iterchildren():
     if el.tag == W + 'p':
         sty = el.find(f'{W}pPr/{W}pStyle')
         if sty is not None and sty.get(W + 'val') in ('Heading1', '1'):
             started = True
-        if not started:
-            # @TITLE block precedes first heading; include it too
-            pass
+        if LANE and not started:
+            if el.find(f'.//{W}br') is not None and not ''.join(el.itertext()).strip():
+                breaks += 1
+                started = breaks >= 2   # the body starts after the foreword's page break
+            continue
         if el.find('.//{http://schemas.openxmlformats.org/officeDocument/2006/math}oMathPara') is not None:
             continue
         # tabs and line breaks separate words ("SYM $M$<tab>Mô men" must not read "mmô")
@@ -90,15 +105,15 @@ for el in body.iterchildren():
         if started:
             for w in toks(txt):
                 otoks.append(w); oloc.append(txt[:60])
-json.dump({'s': stoks, 'sl': sloc, 'o': otoks, 'ol': oloc}, open(S + 'qa/toks.json', 'w'), ensure_ascii=False)
-print(len(stoks), len(otoks))
-sm = difflib.SequenceMatcher(None, stoks, otoks, autojunk=False)
+json.dump({'s': stoks, 'sl': sloc, 'o': otoks, 'ol': oloc, 'lo': LO, 'hi': HI}, open(S + 'qa/toks.json', 'w'), ensure_ascii=False)
+print(HI - LO, len(otoks))
+sm = difflib.SequenceMatcher(None, stoks[LO:HI], otoks, autojunk=False)
 # Group hunks closer than GAP tokens; a group whose letters are the same multiset on both sides
 # is reordering noise (subscripts read in another order, symbol glued to the next word): counted, not shown.
 # EVERY group printed under REVIEW must be checked by hand against the PDF -- do not dismiss by pattern.
 from collections import Counter
 GAP = 3
-ops = [op for op in sm.get_opcodes()]
+ops = [(tag, a0 + LO, a1 + LO, b0, b1) for tag, a0, a1, b0, b1 in sm.get_opcodes()]
 groups, cur = [], None
 for k, (tag, a0, a1, b0, b1) in enumerate(ops):
     if tag == 'equal':
@@ -121,8 +136,8 @@ for a0, a1, b0, b1 in groups:
         symbols += 1
         continue
     review.append((a0, a1, b0, b1))
-# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 4b writes it in
-# front of its conclusion in HANDOFF.md, and gate.py 4b checks that every id has one.
+# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 6 writes it in
+# front of its conclusion in qa/review_conclusions.tsv, and gate.py 6 checks that every id has one.
 import hashlib
 for a0, a1, b0, b1 in review:
     ctx = ' '.join(stoks[max(0, a0 - 4):a0])
