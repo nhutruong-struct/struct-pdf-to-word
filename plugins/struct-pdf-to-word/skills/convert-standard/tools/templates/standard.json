@@ -2,6 +2,7 @@
   "code": "TCVN xxxx:yyyy",
   "file_stem": "TCVN xxxx-yyyy",
   "header_title": "",
+  "header_rule": true,
   "cover_title": "",
   "cover_subtitle": "",
   "cover_subtitle_place": "title",

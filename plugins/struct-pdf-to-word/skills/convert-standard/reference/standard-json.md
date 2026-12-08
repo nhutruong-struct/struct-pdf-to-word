@@ -7,6 +7,7 @@ Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md)
 | `code` | Document number, used in the header and on the cover | `"TCVN 2737:2023"` |
 | `file_stem` | File name when filed | `"TCVN 2737-2023"` |
 | `header_title` | Title in the header | `"Tải trọng và tác động"` |
+| `header_rule` | Thin line under the running header (`true` by default); `false` leaves it out | `false` (TCVN 10304:2025, at the user's request) |
 | `cover_title`, `cover_subtitle`, `cover_title_en` | Title lines on the cover (plain text, no markup) | `"TẢI TRỌNG VÀ TÁC ĐỘNG"`, `"TIÊU CHUẨN THIẾT KẾ"`, `"Loads and Actions – Design standard"` |
 | `cover_subtitle_place` | Where `cover_subtitle` goes: `"title"` (under the title, bold; default) or `"code"` (under the document number, as an edition line) | `"code"` for `"Xuất bản lần 2"` (TCVN 10304:2025) |
 | `cover_place_year` | Last line of the cover | `"HÀ NỘI – 2023"` |

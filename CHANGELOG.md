@@ -12,6 +12,7 @@ Lessons from TCVN 10304:2025 (124 pages, plugin 2.6.4, unattended Coordinator).
 
 - New `qa/wraps.py`, run by gates 1 and 4a: wrapped lines left unjoined in `ex/src.txt` (a line ending without closing punctuation, then one starting lowercase, with a digit or `$`, also across `NOTE `/`> `), which `textdiff.py` cannot see; `gate_accept` `wraps`.
 - `standard.json`: `toc_levels` (TOC depth, default 2), `foreword_in_toc`, `cover_subtitle_place` (`"code"` puts an edition line under the document number), `t_tab_stops`; `foreword` takes the `src.txt` inline markup (gate 0 fails on a lone `*`).
+- `standard.json` `header_rule`: `false` leaves out the line under the running header (default `true`, unchanged output).
 - `src.txt`: `@T[3.5,9] …` sets the tab stops of one line; `SYM` takes a plain upright symbol (`SYM OCR …`).
 - `gate.py`: `gate_accept` `equation numbers`; a MANUAL line lists equation labels typed with look-alike letters (a part (b) normalization); MANUAL "tables by eye" and "tables inside figure rects".
 

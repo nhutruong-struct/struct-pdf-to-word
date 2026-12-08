@@ -7,6 +7,7 @@ DEFAULTS = {
     "code": "TCVN xxxx:yyyy",               # header + cover, e.g. "TCVN 2737:2023"
     "file_stem": "",                       # file names in the library, e.g. "TCVN 2737-2023"
     "header_title": "",                     # right side of the header, e.g. "Tải trọng và tác động"
+    "header_rule": True,                    # thin line under the running header; false leaves it out
     "cover_title": "",                      # big title on the cover (upper case)
     "cover_subtitle": "",                   # optional second line, e.g. "TIÊU CHUẨN THIẾT KẾ"
     "cover_subtitle_place": "title",        # "title": under the title (bold); "code": under the code, e.g. "Xuất bản lần 2"

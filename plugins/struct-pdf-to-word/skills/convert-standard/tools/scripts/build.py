@@ -504,7 +504,8 @@ def build_header_footer(sec, text_w=TEXT_W):
     p.paragraph_format.tab_stops.add_tab_stop(text_w, WD_TAB_ALIGNMENT.RIGHT)
     p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p.paragraph_format.space_after = Pt(0)
-    para_border(p, "bottom", sz=6, color="808080", space=4)
+    if CFG["header_rule"]:   # thin grey line under the running header
+        para_border(p, "bottom", sz=6, color="808080", space=4)
     f = sec.footer
     f.is_linked_to_previous = False
     fp = f.paragraphs[0]
