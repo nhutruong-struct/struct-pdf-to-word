@@ -14,7 +14,7 @@ venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx ou
 4. export the PDF;
 5. close the file.
 
-On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name, so two work folders can be finalized one after the other without closing each other's document.
+On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name and takes a lock (`FINALIZE_LOCK`, one per user), so runs from several work folders or lanes take turns in Word instead of closing each other's document: a run that finds Word busy prints `waiting for …` and waits up to 1800 s (`FINALIZE_LOCK_WAIT`), then stops with exit code 3. In a lane (`lanes/<k>/`) Word works in the work folder, which it was granted in phase 0.
 
 Run the full set of checks (`venv/bin/python qa/gate.py 5` runs them all except `tabwords.py`, `eqsheet.py` and `greek.py`). Each prints a count and its first problem lines; the full list is in `qa/out/<check>.txt`:
 
@@ -27,9 +27,10 @@ Run the full set of checks (`venv/bin/python qa/gate.py 5` runs them all except 
 | Equations | `qa/eqsheet.py out.pdf`, `qa/greek.py out.pdf` | As in phase 2 |
 | Tables | `qa/tabcmp.py out_f.docx`, `qa/tabwords.py out_f.docx` | As in phase 3 |
 | Figures | `gate.py 5` | Every figure image present (phase 4) |
+| Spacing against the source | `venv/bin/python qa/wsdiff.py out.pdf` | `spacing places: 0`: no place where only the spaces of `out.pdf` differ from the visible spaces of `src.pdf`; fix them (`no_space`, `src.txt`) or, checked on the page, list the printed `[key]` under `gate_accept` `spacing source` |
 | Layout | `scripts/pages.py` or `scripts/side2.py` at low resolution to skim pages, `scripts/zoom.py` for a closer look at one place | All table borders present, equation numbers right-aligned, no cropped figure, no stray blank page |
 
-Spaces the build adds pass every check: `build.py` puts a space after ")", "," and "." before a letter and around a relation sign next to inline math, while `textdiff.py` ignores spaces and `spacing.py` only finds glued words. Compare these places by character geometry: count each pattern glued and spaced in `src.pdf` and in `out.pdf` (for example "(n)X" and "$k$ =1" forms; on TCVN 9386:2012 the build had spaced 664 "(1)P" the source prints glued). Where the source prints a pattern glued, list it under `no_space` in `standard.json` (`../reference/standard-json.md`) and rebuild; do not patch `out.docx`.
+Spaces the build adds pass `textdiff.py` (it ignores spaces) and `spacing.py` (it only finds glued words): `build.py` puts a space after ")", "," and "." before a letter and around a relation sign next to inline math. `wsdiff.py` catches them: it compares the words of both PDFs as printed, by character geometry (on TCVN 9386:2012 the build had spaced 664 "(1)P" the source prints glued; `wsdiff.py` lists such places with the key to accept or fix). Where the source prints a pattern glued, list it under `no_space` in `standard.json` (`../reference/standard-json.md`) and rebuild; do not patch `out.docx`.
 
 After any change to a `SYM` line, and for every symbol wider than about 1.5 cm, measure the gap between the symbol and its description in `out.pdf`: the symbol column is 2 cm, a longer symbol runs into the description (`../reference/lessons.md`, TCVN 9386:2012).
 

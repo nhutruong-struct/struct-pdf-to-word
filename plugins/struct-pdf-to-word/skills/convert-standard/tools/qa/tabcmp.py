@@ -12,6 +12,10 @@ import os
 import fitz, re, sys, collections, unicodedata
 import docx
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
+sys.path.insert(0, S + 'scripts')
+import stdcfg  # first_body_page; in a lane (lane.json) only the lane's part of src.pdf is read
+CFG = stdcfg.load()
+FIRST = int(CFG['first_body_page'])
 import outfile  # full output to qa/out/tabcmp.txt; --all (or table keys) prints it all
 if len(sys.argv) > 2 and "--all" not in sys.argv:
     sys.argv.append("--all")
@@ -44,8 +48,8 @@ sc = collections.defaultdict(collections.Counter)
 spages = collections.defaultdict(set)   # table -> source pages (gate.py --pages)
 cur = None
 for i, p in enumerate(src):
-    if i < 5: continue
-    tabs = p.find_tables().tables
+    if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+    tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
     caps = []
     for b in p.get_text('dict')['blocks']:
         for l in b.get('lines', []):
@@ -100,8 +104,8 @@ if len(sys.argv) > 2:
     # sequences for chosen keys
     seq_s = collections.defaultdict(list); cur = None
     for i, p in enumerate(src):
-        if i < 5: continue
-        tabs = p.find_tables().tables
+        if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+        tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
         caps = []
         for b in p.get_text('dict')['blocks']:
             for l in b.get('lines', []):

@@ -1,6 +1,6 @@
 ---
 name: coordinate-standard
-description: Coordinator for converting a standard PDF into Word, unattended. Asks the user's decisions once at the start, then runs the phases of the struct-pdf-to-word workflow (0 to 8) one after another as the plugin's background agents (one per phase or page-range chunk, each with the model and effort the workflow sets), checks every phase gate itself with qa/gate.py, sends defects back to the same agent, runs an independent review, files the result and reports when the Word file is ready. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
+description: Coordinator for converting a standard PDF into Word, unattended. Asks the user's decisions once at the start, then runs the phases of the struct-pdf-to-word workflow (0 to 8) as the plugin's background agents (one per phase, or per phase and lane of a long standard, with lanes running side by side; each with the model and effort the workflow sets), checks every phase gate itself with qa/gate.py, sends defects back to the same agent, runs an independent review, files the result and reports when the Word file is ready. Never edits the content itself. Use when the user asks to convert a standard end to end, to coordinate or orchestrate the phases, or names /coordinate-standard.
 argument-hint: "<file.pdf | work folder> [start phase]"
 ---
 
@@ -9,7 +9,7 @@ argument-hint: "<file.pdf | work folder> [start phase]"
 You are the **Coordinator**. You orchestrate; you do not do the content work:
 - **Never edit** `ex/`, `standard.json`, `out*.docx`, `out.pdf`, `REVIEW_REPORT.md`. Every content change is made by a phase agent.
 - **You may** read any file, run `qa/gate.py` and the read-only check scripts in `qa/`, open page images to compare, and run `qa/review_merge.py` (a mechanical merge of the reviewers' part files into `REVIEW_REPORT.md`; it changes no finding).
-- **Recommended model: Sonnet 5.5, effort medium.** Orchestration does not need Opus; the hard work is in the agents, which get their own model. If this session runs on Opus (or at high effort), say once, in one line at the start, that Sonnet medium is enough for the Coordinator and saves tokens on every turn of a run that lasts hours; then go on with whatever the user keeps.
+- **Run the Coordinator on Sonnet 5.5, effort medium.** Orchestration does not need Opus; the hard work is in the agents, which get their own model. The Coordinator runs on the session's model and effort, so choose them before starting: in the desktop app, the session's model and effort picker; in the CLI, `/model sonnet` (or `claude --model sonnet`), and `CLAUDE_CODE_EFFORT_LEVEL=medium` for the effort. This skill cannot set them for the run: a `model` or `effort` in a skill's frontmatter lasts one turn only, and the Coordinator works over many turns, each woken by an agent's report. If this session runs on Opus (or at high effort), say once, in one line at the start, how to switch (pick Sonnet, medium, then send the command again) and that it saves tokens on every turn of a run that lasts hours (TCVN 9386:2012: the Coordinator on Opus cost about $7.50); then go on with whatever the user keeps.
 
 **Stay small.** Every turn of the Coordinator re-reads its whole context, for the whole run. On TCVN 5574 the Coordinator ran on Opus for 272 turns, 22 % of the run's tokens, because plugin fixes and a release were done inside it.
 - **Only the conversion runs here.** Anything else the user asks for during the run (a fix to the plugin, a release, a layout tweak outside the phases, a question that needs reading code) goes to a **new session** (desktop app: `start_session` on the user's turn; CLI: tell the user to open one), never into this session and never as a phase agent's side job. A content change to the document goes to a phase agent, as always.
@@ -50,11 +50,11 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
      venv/bin/python -c "import docx; docx.Document().save('qa/word-access.docx')" && zsh scripts/finalize.sh qa/word-access.docx qa/word-access_f.docx qa/word-access.pdf; rm -f qa/word-access*
      ```
      Exit code 2 means the dialog is waiting: ask the user to answer it and run it again. Do the same for the library folder of phase 8 if Word will write there.
-6. Count the source pages. Over about 80 pages, plan the page-range chunks of section 2.1. Show the plan in one table (phase or chunk, work, model, effort), then start the first phase at once, in the same turn.
+6. Count the source pages. Over about 80 pages, plan the lanes of section 2.1. Show the plan in one table (phase or lane, work, model, effort), then start the first phase at once, in the same turn.
 
 ## 2. Assignment table
 
-Phases run **one after another, one agent at a time**. Reason: phases 1–6 all edit `ex/src.txt`, so running them in parallel would overwrite each other. The only exception is the read-only review parts of phase 7 (section 2.1).
+In one folder, phases run **one after another, one agent at a time**. Reason: phases 1–6 all edit `ex/src.txt`, so two agents in one folder would overwrite each other. A long standard is cut into **lanes**, each a folder of its own, and the lanes run side by side (section 2.1); the read-only review parts of phase 7 also run at the same time.
 
 | Phase | Work | Agent | `model` | `effort` | Files it may edit | Gate (the Coordinator runs it) |
 |---|---|---|---|---|---|---|
@@ -74,18 +74,34 @@ Agent names carry the plugin prefix: `struct-pdf-to-word:standard-phase-sonnet` 
 
 For a short standard (under 40 pages), phases 0+1 and 2+3+4 may share one agent. When combined, use the agent, model and effort of the heaviest phase (Opus, high for 2+3).
 
-### 2.1 Long standards: page-range chunks
+### 2.1 Long standards: lanes
 
-Over about 80 source pages, one agent holding every equation, table or `REVIEW` line of the document loses details to context compaction, and pays for its whole history on every turn. Split by source page range (PDF pages, from `first_body_page` to the last page), about 60 pages per chunk, cut at a clause or appendix boundary near that size:
+Over about 80 source pages, one agent holding every equation, table or `REVIEW` line of the document loses details to context compaction and pays for its whole history on every turn; and agents that take turns on one `ex/src.txt` make the run long (TCVN 9386:2012: 12 such agents one after another, about 6 hours). So a long standard is cut into **lanes**: page-range parts of about 60 source pages, cut at a clause or appendix heading. `scripts/lanes.py split` gives each lane a folder of its own, `lanes/<k>/` in the work folder, with its part of `ex/src.txt`, `ex/eqs.txt` and `ex/tables.json`, a copy of `ex/rects.json` and `standard.json`, its own `HANDOFF.md` and `qa/`. An agent in a lane works exactly as in a work folder; every check reads only the lane's part of `src.pdf`. `lanes.py join` puts the lanes back together.
 
-- **Phases 2, 3, 4 and 6** run as consecutive agents, one per chunk, each with the same model and effort as its phase. They stay sequential, because they all edit `ex/src.txt`: start chunk k+1 only after chunk k passed its gate.
-  - Brief: add `Pages: A-B. Work only on equations/tables/figures/REVIEW lines on these source pages; leave the others as they are.`
-  - Gate of each chunk: `qa/gate.py <phase> --pages A-B`. The **last** chunk must also pass `qa/gate.py <phase>` without `--pages`; send the failures it lists to that last agent (they may lie in earlier chunks).
-  - **Phase 6** chunks are cut by the number of `REVIEW` lines, not by pages: count them per page in `qa/out/textdiff.txt` after phase 5 and cut at about 100 lines per chunk (one agent below about 100 in all). TCVN 9386:2012 had 154 lines over 227 pages: 2 chunks, not 4.
-- **Phase 7** runs 2 or 3 reviewer agents **at the same time** (they only read), one per page range, started in the same turn.
+The Coordinator runs `lanes.py` (it moves files, it changes no content), from the work folder:
+
+1. **After gate 1**, cut the lanes. Find the page of each cut heading (`grep -n '^# \|^#A ' ex/src.txt`, then the page in `out.pdf` or `src.pdf`), and split:
+   ```bash
+   venv/bin/python scripts/lanes.py split --cut "# 6@61" --cut "#A Phụ lục A@118"
+   ```
+   A cut is `<start of the src.txt line>@<source page>`; the script finds the line's height on the page (`@61:420` gives it in pt when it cannot). Lane 1 starts at `first_body_page`. `lanes.py status` lists the lanes.
+2. **Phases 2 → 3 → 4 in each lane**, one agent after the other inside a lane, the lanes side by side: start the phase 2 agents of all lanes in the same turn; when lane k passes gate 2, start its phase 3 agent, and so on. Work folder of each brief: `<work folder>/lanes/<k>`. Gate of each lane, run in the lane folder: `venv/bin/python qa/gate.py <phase>` (no `--pages`: the lane's part is the whole folder).
+3. **When every lane has passed gate 4**, join and run phase 5 on the whole document (one agent):
+   ```bash
+   venv/bin/python scripts/lanes.py join && venv/bin/python scripts/lanes.py clear
+   ```
+   `join` refuses when two lanes changed the same key of `standard.json` or `ex/rects.json` differently, or when the work folder's `ex/` files changed since the split (someone edited them outside the lanes): send the conflict to one lane's agent to settle, then join again. `clear` removes `lanes/` only after a join that holds every lane's work.
+4. **Phase 6 in lanes again**, after gate 5: count the `REVIEW` lines per page in `qa/out/textdiff.txt` and cut at about 100 lines per lane (one agent in all below about 100; TCVN 9386:2012 had 154 lines over 227 pages: 2 lanes). Split, run the phase 6 agents side by side (each builds and finalizes its lane), gate `qa/gate.py 6` in each lane, then `join` (it adds the lanes' rows to `qa/review_conclusions.tsv`), `clear`, rebuild and finalize the whole document (a short phase 5 agent, or the last phase 6 agent with the brief "build and finalize the work folder"), and run gates 5 and 6 on the work folder. A `REVIEW` line that crosses a lane's edge gets a new id in the whole document: send the few that are open to one phase 6 agent.
+
+**How many lanes at once:** at most `max_lanes` of `standard.json` (default 3); the next lane starts when one finishes. Lanes do not save tokens: they spend about the same in a shorter time, so 3 Opus agents at once burn tokens 3 times as fast and reach the plan's rate limit sooner. On a rate-limit error lower `max_lanes` to 2 (ask a phase 5 agent, or set it before the run) and continue; the agents that stopped report `CONTINUE`.
+
+Word converts one document at a time: `finalize.sh` takes a lock and waits for another lane's run to finish (up to 30 minutes); in a lane it works in the work folder, which Word was granted at the start.
+
+- **Phase 7** runs 2 or 3 reviewer agents **at the same time** (they only read), one per page range, started in the same turn, in the work folder (not in lanes).
   - Brief: add `Pages: A-B · Part: k` and `--pages A-B --part k`; each writes `REVIEW_REPORT.part<k>.md` and keeps its own scripts and scratch files in `qa/part<k>/` (the parallel reviewers of TCVN 9386:2012 shared one scratch folder and overwrote each other's scripts). Part 1 also does the whole-document totals (equations, tables, figures, pages) and the front matter.
   - Gate of each part: `qa/gate.py 7 --part k`. When all parts pass their heading check, run `venv/bin/python qa/review_merge.py`, then `qa/gate.py 7` on the merged `REVIEW_REPORT.md`.
-- Phases 0, 1, 5 and 8 run as one agent each, whatever the length.
+- Phases 0, 1, 5 and 8 run as one agent each in the work folder, whatever the length.
+- A run without lanes can still cut a phase by pages in one folder: `Pages: A-B` in the brief and `qa/gate.py <phase> --pages A-B`, the chunks one after another (the last one also passes the gate without `--pages`).
 
 ## 3. Starting a phase agent
 
@@ -100,7 +116,7 @@ Goal: <document number> – phase <n>: <work>.
 Work folder: <absolute path>. Work only there.
 Read <absolute path of the plugin>/skills/convert-standard/SKILL.md, WORKFLOW.md sections 1–3 and phases/phase-<n>.md, and do exactly phase <n> in child mode.
      (phase 7: read <…>/skills/review-standard/SKILL.md and review in --child mode)
-Pages: <A-B, for a chunk (section 2.1); omit otherwise> · Part: <k, phase 7 parts only>
+Lane: <k, pages A-B: "work only in this lane folder; the other lanes are other agents'"; omit otherwise> · Part: <k, phase 7 parts only>
 Files yours: <"Files it may edit" column> · Not yours: every other file.
 Done when: venv/bin/python qa/gate.py <n> [--pages A-B | --part k] prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
@@ -111,11 +127,11 @@ Same step fails twice: stop and report BLOCKED. After about 150 turns: write `##
 End with the PHASE REPORT block (under about 30 lines; details in files), then `Lesson: ...` or `Lesson: none`.
 ```
 
-Call the Agent tool with `subagent_type` = the agent, `model` and `effort` from the table, `run_in_background` true where the tool has it, `description` = the phase and chunk as you report it (`Phase 2 (pages 7-66)`: `qa/usage.py` uses it as the agent's label), and the brief as `prompt`.
+Call the Agent tool with `subagent_type` = the agent, `model` and `effort` from the table, `run_in_background` true where the tool has it, `description` = the phase and lane as you report it (`Phase 2 (lane 1, pages 7-66)`: `qa/usage.py` uses it as the agent's label), and the brief as `prompt`.
 
 A continuation (the agent reported `CONTINUE`, or a new agent after a stop) gets the same brief plus: `Continue from HANDOFF.md ## Continue here; do not redo what it lists as done.`
 
-Report each start in one line: `Phase 2 · Opus · high — Equations` (a chunk: `Phase 2 (pages 61–120) · Opus · high — Equations`). Then end your turn; do not poll the agent.
+Report each start in one line: `Phase 2 · Opus · high — Equations` (a lane: `Phase 2 (lane 2, pages 61–120) · Opus · high — Equations`). Then end your turn; do not poll the agent.
 
 ## 4. Receiving reports and checking gates
 
@@ -133,7 +149,7 @@ An agent ends with a PHASE REPORT block (format in convert-standard and review-s
    - phase 6: gate 6 already checks that every `REVIEW` id has a well-formed row in `qa/review_conclusions.tsv`; read about 10 `noise` rows (`awk -F'\t' '$3 == "noise" && ++n % 10 == 1' qa/review_conclusions.tsv`) and check that each gives a concrete reason.
 4. Decide, in the same turn:
    - **Passes:** one line to the user (`Phase 2 ✓ GATE 2: PASS, 3 MANUAL checked`), then start the next phase.
-   - **Status `CONTINUE`** (the agent stopped at about 150 turns and wrote `## Continue here`): start a **fresh** agent for the same phase or chunk, same model and effort, with the continuation line of section 3. This is not a failure. An agent that hit its turn limit without writing `## Continue here` (its result says it stopped early): send it once, "Write `## Continue here` in HANDOFF.md and stop", then start the fresh agent.
+   - **Status `CONTINUE`** (the agent stopped at about 150 turns and wrote `## Continue here`): start a **fresh** agent for the same phase or lane, same model and effort, with the continuation line of section 3. This is not a failure. An agent that hit its turn limit without writing `## Continue here` (its result says it stopped early): send it once, "Write `## Continue here` in HANDOFF.md and stop", then start the fresh agent.
    - **Does not pass:** send the concrete defects back to **that same agent** (SendMessage to its id); do not start a new one.
    - **The same phase fails twice, or the agent reports BLOCKED:** stop (section 6).
 
@@ -164,7 +180,7 @@ Then tell the user what failed, with the gate output and the agent's report, and
 
 When the Word file is ready (and filed), in the user's language, short:
 - where the `.docx` and `.pdf` are;
-- one line per phase (and chunk): agent, model and effort, gate result, number of MANUAL items checked, turns and tokens;
+- one line per phase (and lane): agent, model and effort, gate result, number of MANUAL items checked, turns and tokens;
 - the usage table: run `venv/bin/python qa/usage.py --since <start date of the run> --handoff`, which writes it into `HANDOFF.md` → `## Usage`, and quote its Total row (and any agent with an unusually high peak context or turn count);
 - the (b) and (c) items and what the policy did with each (page and exact place), so the user can reverse any of them later;
 - the `Lesson:` lines from the agents.

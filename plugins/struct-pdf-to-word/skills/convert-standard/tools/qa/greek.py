@@ -32,12 +32,13 @@ src = fitz.open(S + 'src.pdf')
 sc = collections.defaultdict(collections.Counter)
 for i, p in enumerate(src):
     pno = i + 1
-    if pno < CFG["first_body_page"]: continue
+    if pno < CFG["first_body_page"] or not stdcfg.lane_has_page(pno): continue
     rects = excl.get(pno, [])
     for b in p.get_text('dict')['blocks']:
         for l in b.get('lines', []):
             bb = fitz.Rect(l['bbox'])
             if any(r.intersects(bb) and (r & bb).get_area() > .5 * bb.get_area() for r in rects): continue
+            if not stdcfg.in_lane(pno, bb.y0): continue   # a lane counts only its own part
             for sp in l['spans']:
                 for ch in greekify(sp):
                     if 'Ͱ' <= ch <= 'Ͽ': sc[pno][ch] += 1

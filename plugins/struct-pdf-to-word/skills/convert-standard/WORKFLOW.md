@@ -48,8 +48,11 @@ Splitting into sessions:
 - **One new session (or agent) per phase.** Sessions are linked through the work folder and `HANDOFF.md`; a later session does not need the history of an earlier one.
   - A very long session (hundreds of turns) is expensive: every turn re-reads the whole context, and it tends to lose details to summarization. Section 3 says when to hand over.
 - A short standard (under 40 pages) may combine phases 0+1 in one session and phases 2, 3 and 4 in another.
-- **A long standard (over about 80 pages) is split by page range**, so no session holds 170 pages of equations, tables or `REVIEW` lines at once:
-  - phases 2, 3, 4 and 6 run as consecutive sessions of about 60 source pages each (phase 6: about 100 `REVIEW` lines each), one after another (they all edit `ex/src.txt`). Each one runs its gate with `--pages A-B`; the last one also runs the gate without it;
+- **A long standard (over about 80 pages) is cut into lanes**, so no session holds 170 pages of equations, tables or `REVIEW` lines at once, and the parts run side by side instead of one after another:
+  - after phase 1, `scripts/lanes.py split` cuts the work folder into lanes of about 60 source pages (at clause or appendix headings), each a folder `lanes/<k>/` with its part of `ex/src.txt`, `ex/eqs.txt` and `ex/tables.json` and its own `HANDOFF.md`. In a lane, phases 2 → 3 → 4 run one after another, exactly as in a work folder; the lanes run at the same time (at most `max_lanes`, default 3). Every check reads only the lane's part of `src.pdf`, so the lane's gates are run without `--pages`. `lanes.py join` puts the lanes back together, and phase 5 runs on the whole document;
+  - phase 6 is cut into lanes again, by about 100 `REVIEW` lines each, and joined before the last gates 5 and 6 of the whole document;
+  - lanes spend about the same tokens in a shorter time: several Opus agents at once reach a plan's rate limit sooner (lower `max_lanes` then). `reference/running.md` and the coordinate-standard skill (section 2.1) give the commands;
+  - without lanes, a phase can still be cut by pages in one folder, the chunks one after another: each runs its gate with `--pages A-B`, the last one also without it;
   - phase 7 runs 2 or 3 reviewers **at the same time**, one per page range (they only read), each writing `REVIEW_REPORT.part<k>.md`; `qa/review_merge.py` merges them into `REVIEW_REPORT.md`.
 - **Phase 7 is always its own session.** On TCVN 2737 it was the separate review session that caught errors the building session had missed.
 
@@ -62,6 +65,7 @@ venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K] [--all]
 ```
 
 - `<phase>` is `0` to `7` (phase 8, filing, has no gate). The ids of plugin 2.7 and earlier, `3a`, `3b`, `4a`, `4b`, are still read as `3`, `4`, `5`, `6`, and `5 --part K` as `7 --part K`, with a note; the old combined `3` and `4` are gone (`3` and `4` are now tables and figures).
+- In a lane folder (`lane.json`) the gate checks the lane's part of the source against the lane's output; phases 2 to 6 run there, the others only in the work folder.
 - `--pages A-B` (phases 2, 3, 4, 6) checks only what lies on source pages A to B: the chunk's equation numbers appear in order in the output, its `@EQ` keys are in `eqs.txt`, its tables match, its figure images exist, its `REVIEW` lines are concluded. The last chunk also runs the gate without `--pages`.
 - `--part K` (phase 7) checks one reviewer's `REVIEW_REPORT.part<K>.md`.
 
@@ -72,6 +76,7 @@ Each output line reads `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED`; the last
 - **ACCEPTED** is an exception already checked by eye and declared with its reason under `gate_accept` in `standard.json`.
   - Examples from TCVN 2737: Table 4 repeats its header row on every page; Table F.10 has the exponent 10⁵ read as "105".
 - Equations are counted automatically in both the source and the output; no hand counting.
+- Gates 5 and 6 also compare the spaces of `out.pdf` with the visible spaces of `src.pdf` (`qa/wsdiff.py`: words as printed, punctuation kept, Symbol-font letters read as Greek). Each place where only the spaces differ (a space the build added, as in "(1) P" for "(1)P", or lost) fails the check until it is fixed (`no_space` in `standard.json`, `src.txt`) or, checked on the page, accepted under `gate_accept` → `"spacing source"` by the key the line prints.
 
 ---
 
@@ -107,7 +112,8 @@ Every turn of a session re-reads its whole context, so what enters the context i
 2. **Script output goes to files.** `qa/gate.py` and the heavy checks print counts and the first problem lines; the full output is in `qa/out/` (section 1). Read it with `grep` or a line range (`sed -n '40,80p' qa/out/textdiff.txt`), never whole. Run other commands quietly too: pipe long output through `tail`, `grep` or `head`.
 3. **Repeated fixes are sweeps.** When the same defect repeats (a lost space before "(", a look-alike letter), use `scripts/sweep.py PATTERN REPLACEMENT`: a dry run lists every hit with context and a number, `--apply --select 1,3-5` writes only the hits that are real. Check the hits against the page as for a hand edit; the verbatim rules (section 2) still apply: a change other than restoring what the page shows goes into part (b).
 4. **Hand over before the session gets long.** After about **150 turns** (tool calls), or when earlier work has been summarized away, stop at a clean point: write the state into `HANDOFF.md` under `## Continue here` (what is done, what is left, the exact next step, the page reached) and end with the report status `CONTINUE`. A fresh session or agent picks it up from `HANDOFF.md`; it costs a fraction of carrying the whole history.
-5. **Keep `HANDOFF.md` short.** It holds the status, the source counts, `## Continue here`, parts (a)(b)(c), `## Run decisions`, `## Lessons for the plugin` and `## Usage`. Bulk data lives in files: `REVIEW` conclusions in `qa/review_conclusions.tsv`, check output in `qa/out/`, MANUAL conclusions as one line each.
+5. **In a lane** (a folder `lanes/<k>/` with a `lane.json`, section 1) work only in that folder: its `ex/`, `standard.json`, `HANDOFF.md` and `qa/`. The work folder and the other lanes belong to other agents working at the same time. Build, finalize and run the gates in the lane as in a work folder; `finalize.sh` waits while another lane has Word busy.
+6. **Keep `HANDOFF.md` short.** It holds the status, the source counts, `## Continue here`, parts (a)(b)(c), `## Run decisions`, `## Lessons for the plugin` and `## Usage`. Bulk data lives in files: `REVIEW` conclusions in `qa/review_conclusions.tsv`, check output in `qa/out/`, MANUAL conclusions as one line each.
 
 ---
 
