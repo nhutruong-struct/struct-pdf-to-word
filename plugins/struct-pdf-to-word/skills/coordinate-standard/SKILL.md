@@ -29,6 +29,7 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
 ## 1. Prepare
 
 1. Find the PDF and the work folder. Default folder: `<file name> - work`, next to the PDF.
+   - Then name this session after the PDF, silently, without asking: its file stem without a bracketed suffix such as "(ban goc)" ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025"). In the desktop app use `mcp__ccd_session_mgmt__set_session_title` (load it with ToolSearch if it is deferred). This is optional: where no session-title tool exists, skip it (in the CLI the user can rename the session with `/rename`). Otherwise the session keeps the skill command and the long path as its title.
 2. Run setup. It is mechanical and does not touch content, so the Coordinator does it:
    ```bash
    zsh "<skill folder>/../convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"

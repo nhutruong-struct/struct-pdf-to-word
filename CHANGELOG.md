@@ -19,6 +19,7 @@ Lessons from TCVN 10304:2025 (124 pages, plugin 2.6.4, unattended Coordinator).
 ### Changed
 
 - The Coordinator finalizes an empty document in the work folder at the start, so Word's folder-access dialog is answered while the user is present (`finalize.sh` skips the TOC update when there is none); with the "fix obvious typos" decision, phases 4a and 4b fix typos when they meet them, and a fix round plans its 4b rerun.
+- The Coordinator names its session after the PDF stem without a bracketed suffix ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025") where a session-title tool exists (desktop app), instead of keeping the skill command and long path as the title.
 - After a fix round the reviewer re-checks every page that holds a fix, character by character, not only the fixed spot.
 - `greek.py` says its counts are a pointer (equations are confirmed on the `eqsheet.py` images) and adds a `φ+ϕ` row; `tabcmp.py` says it compares numbers only.
 - `reference/lessons.md`: "Lessons from TCVN 10304:2025"; `feedback.md` no longer asks a lessons pull request to bump the version.
