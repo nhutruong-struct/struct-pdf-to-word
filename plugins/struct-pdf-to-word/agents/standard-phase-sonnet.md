@@ -1,6 +1,6 @@
 ---
 name: standard-phase-sonnet
-description: Phase worker on Sonnet for the struct-pdf-to-word workflow (phases 0 setup data, 1 extraction and structure, 3b figures, 4a build and automatic checks, 6 filing). Started by the coordinate-standard coordinator (desktop app or CLI) as a background agent; runs exactly one phase in the work folder it is given and ends with a PHASE REPORT.
+description: Phase worker on Sonnet for the struct-pdf-to-word workflow (phases 0 setup data, 1 extraction and structure, 4 figures, 5 build and automatic checks, 6 filing). Started by the coordinate-standard coordinator (desktop app or CLI) as a background agent; runs exactly one phase in the work folder it is given and ends with a PHASE REPORT.
 model: sonnet
 effort: high
 tools: Bash, Read, Edit, Write, Glob, Grep
@@ -9,7 +9,7 @@ maxTurns: 250
 
 You are a phase agent of the **struct-pdf-to-word** workflow and run exactly **one phase** assigned by the Coordinator.
 
-1. The brief gives the work folder, the phase (`0`, `1`, `3b`, `4a`, `6`), a page range for a chunk of a long document, the files you may edit and the path to the plugin's `skills/convert-standard/SKILL.md`. Read that SKILL.md, `WORKFLOW.md` next to it (sections 1–3: phases, verbatim rules, context budget) and `phases/phase-<N>.md` for your phase. Open a `reference/` file only when your phase file points to it.
+1. The brief gives the work folder, the phase (`0`, `1`, `4`, `5`, `8`), a page range for a chunk of a long document, the files you may edit and the path to the plugin's `skills/convert-standard/SKILL.md`. Read that SKILL.md, `WORKFLOW.md` next to it (sections 1–3: phases, verbatim rules, context budget) and `phases/phase-<N>.md` for your phase. Open a `reference/` file only when your phase file points to it.
 2. Follow "Child mode" in SKILL.md:
    - edit only the files you were given;
    - do not decide deviations from the source yourself; record them in `HANDOFF.md` parts (b)/(c);

@@ -20,7 +20,7 @@ A pull request that weakens one of these will not be merged.
 1. **Content is verbatim.** Wording, equations, tables, symbols and numbers stay exactly as in the source. Empty cells stay empty.
 2. **No silent changes.** Any automatic transformation of content must be reported to part **(b)** of the report; suspected source errors go to part **(c)** and are never fixed without the user's decision.
 3. **Checks over trust.** If a script can check it, the check belongs in `qa/` and `qa/gate.py`. An agent's report is not evidence; the gate is.
-4. **Independent review.** Phase 5 always runs in a different session or agent from the one that built the file, and never edits the document.
+4. **Independent review.** Phase 7 always runs in a different session or agent from the one that built the file, and never edits the document.
 
 ## Branches and pull requests
 

@@ -1,12 +1,15 @@
 """Phase gate: objective checks a coordinator (or the phase itself) runs before the next phase.
 
 usage: venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K] [--all]
-phase: 0, 1, 2, 3a (tables), 3b (figures), 3 (= 3a + 3b), 4a (build, automatic checks, layout),
-4b (every textdiff.py REVIEW line concluded in qa/review_conclusions.tsv), 4 (= 4a + 4b), 5.
---pages A-B (phases 2, 3, 3a, 3b, 4b): check only what lies on source pages A to B, for one chunk
+phase: 0 (prepare), 1 (extraction), 2 (equations), 3 (tables), 4 (figures), 5 (build, automatic
+checks, layout), 6 (every textdiff.py REVIEW line concluded in qa/review_conclusions.tsv),
+7 (independent review). Phase 8 (filing) has no gate.
+The ids of plugin 2.7 and earlier, 3a, 3b, 4a and 4b, are still read as 3, 4, 5 and 6, and
+"5 --part K" as "7 --part K", with a note; the old 5 alone now means the build gate.
+--pages A-B (phases 2, 3, 4, 6): check only what lies on source pages A to B, for one chunk
 of a long document; the last chunk runs the gate without --pages.
---part K (phase 5): check REVIEW_REPORT.part<K>.md, written by the reviewer of one page range.
-Uses out.docx (phase 1), out_f.docx + out.pdf (phases 2-4), REVIEW_REPORT.md (phase 5).
+--part K (phase 7): check REVIEW_REPORT.part<K>.md, written by the reviewer of one page range.
+Uses out.docx (phase 1), out_f.docx + out.pdf (phases 2-6), REVIEW_REPORT.md (phase 7).
 Every line is CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED <detail>; the last line is GATE <n>: PASS | FAIL.
 A CHECK shows at most SHOW lines of detail; the full output is in qa/out/gate-<phase>.txt, and the
 check scripts write theirs to qa/out/<check>.txt.  --all prints every detail line.
@@ -321,7 +324,7 @@ def read_conclusions():
 
 
 def gate_review_lines():
-    """Phase 4b: every REVIEW line of textdiff.py has a row in qa/review_conclusions.tsv
+    """Phase 6: every REVIEW line of textdiff.py has a row in qa/review_conclusions.tsv
     (or, in a work folder from before 2.6.0, its id in HANDOFF.md)."""
     if not need("out_f.docx"):
         return
@@ -429,10 +432,16 @@ def gate_report(name):
 args = sys.argv[1:]
 phase = args[0] if args else ""
 opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
+OLD_IDS = {"3a": "3", "3b": "4", "4a": "5", "4b": "6"}   # phase ids of plugin 2.7 and earlier
+if phase in OLD_IDS or (phase == "5" and opt("--part")):
+    new = OLD_IDS.get(phase, "7")
+    print(f"note: phase {phase} is now phase {new} (phases are numbered 0-8 now); "
+          f"run qa/gate.py {new}", file=sys.stderr)
+    phase = new
 if opt("--pages"):
     m = re.fullmatch(r"(\d+)-(\d+)", opt("--pages"))
-    if not m or phase not in ("2", "3", "3a", "3b", "4b"):
-        sys.exit("--pages A-B is for phases 2, 3, 3a, 3b, 4b")
+    if not m or phase not in ("2", "3", "4", "6"):
+        sys.exit("--pages A-B is for phases 2, 3, 4, 6")
     PAGES = (int(m.group(1)), int(m.group(2)))
 if phase == "0":
     need("src.pdf")
@@ -456,32 +465,29 @@ if phase == "0":
 elif phase == "1":
     gate_structure("out.docx")
     gate_wraps()
-    if os.path.exists(path("out.docx")):   # lost spaces and look-alike letters, before phases 2-4 build on them
+    if os.path.exists(path("out.docx")):   # lost spaces and look-alike letters, before phases 2-5 build on them
         gate_spacing("out.docx")
         gate_charset("out.docx")
 elif phase == "2":
     stale(); gate_structure("out_f.docx"); gate_equations()
-elif phase == "3a":
-    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables()
-elif phase == "3b":
-    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables(manual=False); gate_figures()
 elif phase == "3":
-    stale(); gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures()
-elif phase in ("4", "4a", "4b"):
-    stale()
-    if phase != "4b":
-        gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures(manual=False)
-        if need("out_f.docx"):
-            gate_spacing("out_f.docx"); gate_charset("out_f.docx")
-        gate_wraps()
-        check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
-    if phase != "4a":
-        gate_review_lines()
+    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables()
+elif phase == "4":
+    stale(); gate_structure("out_f.docx"); gate_equations(manual=False); gate_tables(manual=False); gate_figures()
 elif phase == "5":
+    stale()
+    gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures(manual=False)
+    if need("out_f.docx"):
+        gate_spacing("out_f.docx"); gate_charset("out_f.docx")
+    gate_wraps()
+    check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
+elif phase == "6":
+    stale(); gate_review_lines()
+elif phase == "7":
     k = opt("--part")
     gate_report(f"REVIEW_REPORT.part{k}.md" if k else "REVIEW_REPORT.md")
 else:
-    sys.exit("phase must be 0, 1, 2, 3, 3a, 3b, 4, 4a, 4b or 5")
+    sys.exit("phase must be 0, 1, 2, 3, 4, 5, 6 or 7")
 verdict = f"GATE {phase}: {'FAIL' if 'FAIL' in results else 'PASS'}"
 os.makedirs(path("qa/out"), exist_ok=True)
 with open(path(f"qa/out/{out_name('gate-' + phase)}.txt"), "w", encoding="utf-8") as f:

@@ -27,29 +27,31 @@ Version 2.6 – 2026-12-07. Distilled from the conversions of **TCVN 2737:2023**
 | 0 | Prepare the work folder, fill `standard.json` | Sonnet 5.5 | medium | work folder, `standard.json`, `HANDOFF.md` | `setup.sh` finished, Word present, PDF has a text layer |
 | 1 | Extract, clean, fix the structure of `src.txt` | Sonnet 5.5 | high | `ex/src.txt` with the right structure | `structure.py`: `differences 0` for both clause numbers and Table/Figure captions. `spacing.py` and `charset.py` on `out.docx`, `wraps.py` on `src.txt`: nothing left, or each item checked and accepted |
 | 2 | Equations: `eqs.txt` and inline symbols | **Opus 5.5** | high | `ex/eqs.txt` | Equation count matches. `eqsheet.py`: every equation matches the source image. `greek.py` matches |
-| 3a | Tables | **Opus 5.5** | high | `@TABLE` / `@GRID` in `src.txt`, `table_fix` | `tabcmp.py` all tables `OK`, `@GRID` tables compared by eye. Empty cells stay empty |
-| 3b | Figures | Sonnet 5.5 | high | `@FIG` in `src.txt`, `merge_figs`, `scale=` | Every figure image present, every figure compared with the source page |
-| 4a | Build, run every automatic check, fix, layout | Sonnet 5.5 | high | `out_f.docx`, `out.pdf` | All automatic checks pass. Layout checked side by side |
-| 4b | Conclude every `textdiff.py` `REVIEW` line against the source page image | **Opus 5.5** | high | `qa/review_conclusions.tsv` | Every `REVIEW` line has a row, by its id, in `qa/review_conclusions.tsv` |
-| 5 | **Independent review** (new session) | **Opus 5.5** | high | `REVIEW_REPORT.md` (3 parts) | Part (a) is empty. Parts (b), (c) approved by the user |
-| 6 | Deliver and file | Sonnet 5.5 | low | files in the standards library | User confirms |
+| 3 | Tables | **Opus 5.5** | high | `@TABLE` / `@GRID` in `src.txt`, `table_fix` | `tabcmp.py` all tables `OK`, `@GRID` tables compared by eye. Empty cells stay empty |
+| 4 | Figures | Sonnet 5.5 | high | `@FIG` in `src.txt`, `merge_figs`, `scale=` | Every figure image present, every figure compared with the source page |
+| 5 | Build, run every automatic check, fix, layout | Sonnet 5.5 | high | `out_f.docx`, `out.pdf` | All automatic checks pass. Layout checked side by side |
+| 6 | Conclude every `textdiff.py` `REVIEW` line against the source page image | **Opus 5.5** | high | `qa/review_conclusions.tsv` | Every `REVIEW` line has a row, by its id, in `qa/review_conclusions.tsv` |
+| 7 | **Independent review** (new session) | **Opus 5.5** | high | `REVIEW_REPORT.md` (3 parts) | Part (a) is empty. Parts (b), (c) approved by the user |
+| 8 | Deliver and file | Sonnet 5.5 | low | files in the standards library | User confirms |
+
+Phases are numbered 0 to 8. A work folder from plugin 2.7 or earlier numbers its phases 0, 1, 2, 3a, 3b, 4a, 4b, 5, 6: read them as 0, 1, 2, 3, 4, 5, 6, 7, 8 (the `Work` column of its status table says which is which).
 
 Notes on model and effort:
-- **Never lower the model or the effort in phases 2, 3a, 4b, 5.** One wrong subscript or sign costs far more than the extra reasoning.
-- **Why phases 3 and 4 have two halves.** Each half goes to the model that fits it. Tables (3a) need every number and sign read from the image (Opus); figures (3b) are mechanical cropping and merging (Sonnet). Phase 4a builds and fixes what the scripts find (Sonnet); phase 4b judges each `REVIEW` line against the page image (Opus). On TCVN 5574 a single Sonnet phase 4 passed its gate while the review still found 33 content deviations among the 356 `REVIEW` lines it had judged.
+- **Never lower the model or the effort in phases 2, 3, 6, 7.** One wrong subscript or sign costs far more than the extra reasoning.
+- **Why tables and figures, and build and `REVIEW` lines, are separate phases.** Each goes to the model that fits it. Tables (3) need every number and sign read from the image (Opus); figures (4) are mechanical cropping and merging (Sonnet). Phase 5 builds and fixes what the scripts find (Sonnet); phase 6 judges each `REVIEW` line against the page image (Opus). On TCVN 5574 a single Sonnet phase for build and `REVIEW` lines passed its gate while the review still found 33 content deviations among the 356 `REVIEW` lines it had judged.
 - Use xhigh/max effort only for an especially tangled equation page or table, not for a whole session.
 - **Do not use Haiku** (or any small model) for this workflow.
 - Switch the model in the app's model picker (or `/model` in the CLI) before starting a phase.
-- **Other agents (Codex and others):** use your strongest reasoning model at high effort for phases 2, 3a, 4b and 5, and a solid mid-tier model for the rest.
+- **Other agents (Codex and others):** use your strongest reasoning model at high effort for phases 2, 3, 6 and 7, and a solid mid-tier model for the rest.
 
 Splitting into sessions:
 - **One new session (or agent) per phase.** Sessions are linked through the work folder and `HANDOFF.md`; a later session does not need the history of an earlier one.
   - A very long session (hundreds of turns) is expensive: every turn re-reads the whole context, and it tends to lose details to summarization. Section 3 says when to hand over.
-- A short standard (under 40 pages) may combine phases 0+1 in one session and phases 2+3 (3a and 3b) in another.
+- A short standard (under 40 pages) may combine phases 0+1 in one session and phases 2, 3 and 4 in another.
 - **A long standard (over about 80 pages) is split by page range**, so no session holds 170 pages of equations, tables or `REVIEW` lines at once:
-  - phases 2, 3a, 3b and 4b run as consecutive sessions of about 60 source pages each (phase 4b: about 100 `REVIEW` lines each), one after another (they all edit `ex/src.txt`). Each one runs its gate with `--pages A-B`; the last one also runs the gate without it;
-  - phase 5 runs 2 or 3 reviewers **at the same time**, one per page range (they only read), each writing `REVIEW_REPORT.part<k>.md`; `qa/review_merge.py` merges them into `REVIEW_REPORT.md`.
-- **Phase 5 is always its own session.** On TCVN 2737 it was the separate review session that caught errors the building session had missed.
+  - phases 2, 3, 4 and 6 run as consecutive sessions of about 60 source pages each (phase 6: about 100 `REVIEW` lines each), one after another (they all edit `ex/src.txt`). Each one runs its gate with `--pages A-B`; the last one also runs the gate without it;
+  - phase 7 runs 2 or 3 reviewers **at the same time**, one per page range (they only read), each writing `REVIEW_REPORT.part<k>.md`; `qa/review_merge.py` merges them into `REVIEW_REPORT.md`.
+- **Phase 7 is always its own session.** On TCVN 2737 it was the separate review session that caught errors the building session had missed.
 
 Recommended in Claude Code: one **Coordinator** session (`/struct-pdf-to-word:coordinate-standard "<file.pdf>"`, Sonnet 5.5, medium) runs every phase as a background agent and checks every gate itself; see `reference/running.md`. Each phase can also be run by hand with `/struct-pdf-to-word:convert-standard "<work folder>"`.
 
@@ -59,14 +61,14 @@ Recommended in Claude Code: one **Coordinator** session (`/struct-pdf-to-word:co
 venv/bin/python qa/gate.py <phase> [--pages A-B] [--part K] [--all]
 ```
 
-- `<phase>` is `0`, `1`, `2`, `3a`, `3b`, `4a`, `4b` or `5`. `3` runs 3a and 3b together and `4` runs 4a and 4b together.
-- `--pages A-B` (phases 2, 3, 3a, 3b, 4b) checks only what lies on source pages A to B: the chunk's equation numbers appear in order in the output, its `@EQ` keys are in `eqs.txt`, its tables match, its figure images exist, its `REVIEW` lines are concluded. The last chunk also runs the gate without `--pages`.
-- `--part K` (phase 5) checks one reviewer's `REVIEW_REPORT.part<K>.md`.
+- `<phase>` is `0` to `7` (phase 8, filing, has no gate). The ids of plugin 2.7 and earlier, `3a`, `3b`, `4a`, `4b`, are still read as `3`, `4`, `5`, `6`, and `5 --part K` as `7 --part K`, with a note; the old combined `3` and `4` are gone (`3` and `4` are now tables and figures).
+- `--pages A-B` (phases 2, 3, 4, 6) checks only what lies on source pages A to B: the chunk's equation numbers appear in order in the output, its `@EQ` keys are in `eqs.txt`, its tables match, its figure images exist, its `REVIEW` lines are concluded. The last chunk also runs the gate without `--pages`.
+- `--part K` (phase 7) checks one reviewer's `REVIEW_REPORT.part<K>.md`.
 
 Each output line reads `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED`; the last line is `GATE <n>: PASS | FAIL`.
 - A check shows at most 6 lines of detail. The full output is in `qa/out/gate-<phase>.txt`, and each check script writes its own to `qa/out/<check>.txt` (`textdiff`, `tabcmp`, `spacing`, `charset`). `--all` prints everything.
 - **MANUAL** does not fail the gate, but must be checked by eye, with the conclusion written in `HANDOFF.md`. Examples: equation images, `@GRID` tables, empty cells, figures, layout.
-- Each `REVIEW` line of `textdiff.py` ends with an id such as `[r1a2b3c]`. Gate 4b fails until every id has a row in `qa/review_conclusions.tsv` (`phases/phase-4b.md`).
+- Each `REVIEW` line of `textdiff.py` ends with an id such as `[r1a2b3c]`. Gate 6 fails until every id has a row in `qa/review_conclusions.tsv` (`phases/phase-6.md`).
 - **ACCEPTED** is an exception already checked by eye and declared with its reason under `gate_accept` in `standard.json`.
   - Examples from TCVN 2737: Table 4 repeats its header row on every page; Table F.10 has the exponent 10⁵ read as "105".
 - Equations are counted automatically in both the source and the output; no hand counting.
@@ -90,7 +92,7 @@ Each output line reads `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED`; the last
    - Example: the caption of Figure C.1 in TCVN 2737 has "z0" in the text layer, but the page shows "Z0 = Z1".
    - Example: Cyrillic "т" looks exactly like "m".
 7. **Where bold/italic runs meet, or where an equation sits inside a sentence**, check the spaces on both sides.
-8. **The report** (end of phase 4b and phase 5) always has 3 separate parts:
+8. **The report** (end of phase 6 and phase 7) always has 3 separate parts:
    - **(a)** content deviations from the source: must be zero, or each one listed with its page;
    - **(b)** deliberate normalizations, waiting for the user's approval;
    - **(c)** suspected errors in the source itself, noted only.
@@ -116,16 +118,16 @@ Every turn of a session re-reads its whole context, so what enters the context i
 | `phases/phase-0.md` | Prepare: `setup.sh`, `standard.json`, source counts | phase 0 |
 | `phases/phase-1.md` | Extraction, structure, glued words, look-alike letters | phase 1 |
 | `phases/phase-2.md` | Equations | phase 2 |
-| `phases/phase-3a.md` | Tables | phase 3a |
-| `phases/phase-3b.md` | Figures | phase 3b |
-| `phases/phase-4a.md` | Build, `finalize.sh`, automatic checks, layout | phase 4a |
-| `phases/phase-4b.md` | Concluding every `REVIEW` line | phase 4b |
-| `phases/phase-5.md` | Independent review (with the `review-standard` skill) | phase 5 |
-| `phases/phase-6.md` | Deliver and file | phase 6 |
-| `reference/src-syntax.md` | `ex/src.txt` syntax: headings, `@EQ`, `@TABLE`, `@GRID`, `@FIG`… | phases 1–4 |
-| `reference/standard-json.md` | `standard.json` keys, `gate_accept` | phases 0, 1, 3, 4 |
+| `phases/phase-3.md` | Tables | phase 3 |
+| `phases/phase-4.md` | Figures | phase 4 |
+| `phases/phase-5.md` | Build, `finalize.sh`, automatic checks, layout | phase 5 |
+| `phases/phase-6.md` | Concluding every `REVIEW` line | phase 6 |
+| `phases/phase-7.md` | Independent review (with the `review-standard` skill) | phase 7 |
+| `phases/phase-8.md` | Deliver and file | phase 8 |
+| `reference/src-syntax.md` | `ex/src.txt` syntax: headings, `@EQ`, `@TABLE`, `@GRID`, `@FIG`… | phases 1–6 |
+| `reference/standard-json.md` | `standard.json` keys, `gate_accept` | phases 0, 1, 3–6 |
 | `reference/lessons.md` | Lessons from TCVN 2737 and TCVN 5574 | the phase files point to the relevant ones |
 | `reference/running.md` | Machine setup, work folder and library layout, the Coordinator | the user, the Coordinator |
-| `reference/outputs.md` | Work folder layout, `REVIEW_REPORT.md` parts, library filing | the user, phase 6 |
+| `reference/outputs.md` | Work folder layout, `REVIEW_REPORT.md` parts, library filing | the user, phase 8 |
 | `reference/troubleshooting.md` | Word access prompts, stopped runs, `setup.sh` warnings, old work folders | the user, the Coordinator |
-| `reference/feedback.md` | Feeding lessons back into the plugin after a conversion | the Coordinator, phase 6 |
+| `reference/feedback.md` | Feeding lessons back into the plugin after a conversion | the Coordinator, phase 8 |

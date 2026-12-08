@@ -1,6 +1,6 @@
 ---
 name: standard-reviewer
-description: Independent reviewer (phase 5) for the struct-pdf-to-word workflow. Compares the built Word file and PDF with the source PDF word by word, formula by formula and table by table, writes REVIEW_REPORT.md with parts (a) content deviations, (b) normalizations to approve, (c) suspected source errors, and never edits the document. Started by the coordinate-standard coordinator (desktop app or CLI) as a background agent.
+description: Independent reviewer (phase 7) for the struct-pdf-to-word workflow. Compares the built Word file and PDF with the source PDF word by word, formula by formula and table by table, writes REVIEW_REPORT.md with parts (a) content deviations, (b) normalizations to approve, (c) suspected source errors, and never edits the document. Started by the coordinate-standard coordinator (desktop app or CLI) as a background agent.
 model: opus
 effort: high
 tools: Bash, Read, Write, Glob, Grep

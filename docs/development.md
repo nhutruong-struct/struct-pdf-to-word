@@ -81,7 +81,7 @@ Test on a PDF you own, or a synthetic one, in a work folder **outside** the repo
 3. Run the affected step and the gates of the phases it touches, from the copy:
 
    ```bash
-   venv/bin/python qa/gate.py 4a
+   venv/bin/python qa/gate.py 5
    ```
 
 4. Say in the pull request what you ran it on (document number and pages, or the synthetic PDF) and the gate result. Never attach the file.
@@ -98,10 +98,10 @@ Paths below `…/convert-standard/` are in `plugins/struct-pdf-to-word/skills/co
 | `.agents/plugins/marketplace.json` | Codex marketplace |
 | `plugins/struct-pdf-to-word/.claude-plugin/plugin.json` | Claude Code manifest |
 | `plugins/struct-pdf-to-word/plugin.json` | Portable manifest (Codex and others) |
-| `plugins/struct-pdf-to-word/skills/*/SKILL.md` | The three skills: `convert-standard` (phases 0–4 and 6), `coordinate-standard` (the Coordinator), `review-standard` (phase 5) |
+| `plugins/struct-pdf-to-word/skills/*/SKILL.md` | The three skills: `convert-standard` (phases 0–6 and 8), `coordinate-standard` (the Coordinator), `review-standard` (phase 7) |
 | `plugins/struct-pdf-to-word/agents/*.md` | The Coordinator's agents: `standard-phase-sonnet`, `standard-phase-opus`, `standard-reviewer` |
 | `…/convert-standard/WORKFLOW.md` | The workflow's entry point: phases and gate (section 1), verbatim rules (2), context budget (3), index (4) |
-| `…/convert-standard/phases/phase-<N>.md` | One file per phase (`0`, `1`, `2`, `3a`, `3b`, `4a`, `4b`, `5`, `6`): what to do and its gate |
+| `…/convert-standard/phases/phase-<N>.md` | One file per phase (`0` to `8`): what to do and its gate |
 | `…/convert-standard/reference/` | `src-syntax.md`, `standard-json.md`, `lessons.md`, `running.md` (setup, orchestration, install options, tokens), `outputs.md` (work folder, review report, filing), `troubleshooting.md`, `feedback.md` (lessons back to the plugin) |
 | `…/convert-standard/tools/setup.sh` | Creates or refreshes a work folder |
 | `…/convert-standard/tools/requirements.txt` | Pinned Python dependencies |

@@ -1,6 +1,6 @@
 ---
 name: review-standard
-description: Independent final review (phase 5) of a standard converted from PDF to Word with convert-standard. Compares out_f.docx and out.pdf against src.pdf word by word, formula by formula and table by table, and writes REVIEW_REPORT.md with three parts (content deviations, normalizations to approve, suspected errors in the source). Never edits the document. Use in a fresh session, not the one that built the file, when the user asks to review, check or verify a converted standard.
+description: Independent final review (phase 7) of a standard converted from PDF to Word with convert-standard. Compares out_f.docx and out.pdf against src.pdf word by word, formula by formula and table by table, and writes REVIEW_REPORT.md with three parts (content deviations, normalizations to approve, suspected errors in the source). Never edits the document. Use in a fresh session, not the one that built the file, when the user asks to review, check or verify a converted standard.
 argument-hint: "<work folder> [--child] [--recheck] [--pages A-B --part K]"
 ---
 
@@ -12,7 +12,7 @@ You are an **independent** reviewer. The Word file was built by another session.
 
 Talk to the user in their language.
 
-Workflow and syntax: `../convert-standard/WORKFLOW.md` (relative to this skill's folder). Read sections 1–3 (phases, verbatim rules, context budget) and `../convert-standard/phases/phase-5.md`; `phases/phase-4a.md` and `phase-4b.md` describe the checks you rerun, and `reference/src-syntax.md` the `src.txt` syntax if you need it.
+Workflow and syntax: `../convert-standard/WORKFLOW.md` (relative to this skill's folder). Read sections 1–3 (phases, verbatim rules, context budget) and `../convert-standard/phases/phase-7.md`; `phases/phase-5.md` and `phase-6.md` describe the checks you rerun, and `reference/src-syntax.md` the `src.txt` syntax if you need it.
 
 ## Rules
 
@@ -28,13 +28,13 @@ A long standard (over about 80 pages) is reviewed by 2 or 3 reviewers at the sam
 - write **`REVIEW_REPORT.part<K>.md`**, never `REVIEW_REPORT.md` (the Coordinator merges the parts with `qa/review_merge.py`). Title line: `# Review report – <document number> – part <K>, pages <A>–<B> – <date>`. Same headings as below, `## (a)`, `## (b)`, `## (c)` included, even when a part is empty;
 - run every automatic check on the whole document (they are quick), but report and look at only what lies on pages A to B: `REVIEW` lines whose page is in the range, equations, tables and figures on those pages, and the matching pages of `out.pdf` for the layout;
 - part 1 also does step 1 (totals for the whole document) and the front matter (cover, foreword); the other parts skip them;
-- keep your files apart from the other reviewers': run `export QA_OUT_SUFFIX=part<K>` once before the first command (check outputs then go to `qa/out/<check>.part<K>.txt`, the gate's to `qa/out/gate-5.part<K>.txt`), and give the sheet scripts your own prefix and range: `qa/reviewsheet.py out.pdf --pages A-B --prefix qa/rv<K>_`, `qa/eqsheet.py out.pdf --pages A-B --prefix qa/eq<K>_`;
+- keep your files apart from the other reviewers': run `export QA_OUT_SUFFIX=part<K>` once before the first command (check outputs then go to `qa/out/<check>.part<K>.txt`, the gate's to `qa/out/gate-7.part<K>.txt`), and give the sheet scripts your own prefix and range: `qa/reviewsheet.py out.pdf --pages A-B --prefix qa/rv<K>_`, `qa/eqsheet.py out.pdf --pages A-B --prefix qa/eq<K>_`;
 - write your own scripts and scratch files only in `qa/part<K>/`: parallel reviewers that share a scratch folder overwrite each other's scripts;
-- check your file with `venv/bin/python qa/gate.py 5 --part K`.
+- check your file with `venv/bin/python qa/gate.py 7 --part K`.
 
 ## Steps
 
-Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and tell the user to do phase 4 first.
+Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and tell the user to do phases 5 and 6 first.
 
 1. **Totals.** Count in the source and the output, and compare with `HANDOFF.md`:
    - numbered equations;
@@ -95,7 +95,7 @@ Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and 
 
 ## The `REVIEW_REPORT.md` report
 
-Keep the `## (a)`, `## (b)`, `## (c)` headings exactly: `qa/gate.py 5` looks for them, and counts the numbered table rows under (a).
+Keep the `## (a)`, `## (b)`, `## (c)` headings exactly: `qa/gate.py 7` looks for them, and counts the numbered table rows under (a).
 
 ```
 # Review report – <document number> – <date>
@@ -118,15 +118,15 @@ Review session: <model>, effort <level>. Files: out_f.docx (<modified time>), ou
 <one short line per id: `r1a2b3c p23 noise: <reason>` or `r4d5e6f p41 real: see (a) row 3`>
 ```
 
-Run `venv/bin/python qa/gate.py 5` (with `--part K` for a page range) to make sure the report has all 3 parts.
+Run `venv/bin/python qa/gate.py 7` (with `--part K` for a page range) to make sure the report has all 3 parts.
 
 ## Child mode (`--child`) and re-check (`--recheck`)
 
 - **`--child`** (started by the Coordinator): do all the steps above. Do not ask the user. End with this report block for the Coordinator:
   ```text
   PHASE REPORT
-  Phase: 5 – Independent review [part K, pages A-B] · Status: DONE | BLOCKED | CONTINUE
-  Gate: qa/gate.py 5 [--part K] → <GATE line, number of (a) rows>
+  Phase: 7 – Independent review [part K, pages A-B] · Status: DONE | BLOCKED | CONTINUE
+  Gate: qa/gate.py 7 [--part K] → <GATE line, number of (a) rows>
   (a): <count> · (b): <count> · (c): <count> · Layout: <count>
   Report: REVIEW_REPORT.md
   Lesson: <...> | none
@@ -141,5 +141,5 @@ Run `venv/bin/python qa/gate.py 5` (with `--part K` for a page range) to make su
 
 At the end, tell the user briefly:
 - the number of items in (a), (b), (c);
-- if (a) is not zero: go back to phase 4a to fix (convert-standard), then phase 4b for the `REVIEW` lines that changed (new rows in `qa/review_conclusions.tsv`), then re-review the pages that hold the fixes;
-- if (a) is zero and the user approves (b) and (c): go on to phase 6 to file the result.
+- if (a) is not zero: go back to phase 5 to fix (convert-standard), then phase 6 for the `REVIEW` lines that changed (new rows in `qa/review_conclusions.tsv`), then re-review the pages that hold the fixes;
+- if (a) is zero and the user approves (b) and (c): go on to phase 8 to file the result.

@@ -27,7 +27,7 @@ It always has three parts:
 - **(b) Normalizations** made on purpose (a split glued word, a look-alike letter replaced, what the page shows where the text layer differs). Kept or undone according to the user's start decision, and listed so any of them can be reversed.
 - **(c) Suspected errors in the source itself.** Noted only; kept verbatim unless the user chose to fix obvious typos (never a number, symbol or formula).
 
-## Library filing (phase 6)
+## Library filing (phase 8)
 
 Into the folder the user chose, following their own layout if the library already has one. The suggested layout:
 
@@ -37,4 +37,4 @@ Into the folder the user chose, following their own layout if the library alread
 └── 02. FORMATTED/   <file_stem> (formatted).docx and .pdf
 ```
 
-Existing files are backed up as `<name>.bak-<YYYYMMDD>.<ext>` before they are replaced, if the user chose that; otherwise the run stops before phase 6 and names them.
+Existing files are backed up as `<name>.bak-<YYYYMMDD>.<ext>` before they are replaced, if the user chose that; otherwise the run stops before phase 8 and names them.
