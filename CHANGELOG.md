@@ -6,6 +6,8 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.7.0 – 2026-12-08
+
 Lessons from TCVN 10304:2025 (124 pages, plugin 2.6.4, unattended Coordinator).
 
 ### Added
