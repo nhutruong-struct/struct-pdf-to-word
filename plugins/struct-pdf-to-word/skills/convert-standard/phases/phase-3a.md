@@ -15,6 +15,8 @@ Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 3a`, which ru
    venv/bin/python qa/tabcmp.py out_f.docx
    ```
    Every table `OK` (the screen shows the `DIFF` lines and a count; every line is in `qa/out/tabcmp.txt`). `@GRID` tables report `src 0` because the machine cannot read them; compare them cell by cell by eye (`scripts/zoom.py` crops the same region from both PDFs). Each line ends with the table's source pages, which `--pages` uses.
+   - `tabcmp.py` compares numbers only. An `@TABLE` that is `OK` can still have values out of line with their rows, lost fraction bars or bars over symbols, or notes merged into one paragraph (TCVN 10304:2025, tables E.1, 25, D.1): check every table by eye in `out.pdf` (gate MANUAL "tables by eye").
+   - A `WARN` line is a table area inside a figure rect of `ex/rects.json`, usually a continuation page cropped as a figure; `tabcmp.py` does not read it (gate MANUAL "tables inside figure rects"). Compare its numbers by eye or by script.
 2. Also run:
    ```bash
    venv/bin/python qa/tabwords.py out_f.docx

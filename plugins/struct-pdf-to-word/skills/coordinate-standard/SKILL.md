@@ -29,6 +29,7 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
 ## 1. Prepare
 
 1. Find the PDF and the work folder. Default folder: `<file name> - work`, next to the PDF.
+   - Then name this session after the PDF, silently, without asking: its file stem without a bracketed suffix such as "(ban goc)" ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025"). In the desktop app use `mcp__ccd_session_mgmt__set_session_title` (load it with ToolSearch if it is deferred). This is optional: where no session-title tool exists, skip it (in the CLI the user can rename the session with `/rename`). Otherwise the session keeps the skill command and the long path as its title.
 2. Run setup. It is mechanical and does not touch content, so the Coordinator does it:
    ```bash
    zsh "<skill folder>/../convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
@@ -44,7 +45,11 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
 5. Before the first agent:
    - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
    - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
-   - Say that Word may ask once for access to the work folder (and the library folder) when it first saves there; `finalize.sh` stops after `FINALIZE_TIMEOUT` seconds if nobody answers.
+   - **Word's folder access, while the user is here.** Word asks once for access to a folder it has not saved into ("Grant File Access"); an unattended agent cannot answer, and on TCVN 10304:2025 the first `finalize.sh` of phase 2 hung on it and the phase was `BLOCKED`. Tell the user to watch for the dialog, then run one finalize of an empty document in the work folder:
+     ```bash
+     venv/bin/python -c "import docx; docx.Document().save('qa/word-access.docx')" && zsh scripts/finalize.sh qa/word-access.docx qa/word-access_f.docx qa/word-access.pdf; rm -f qa/word-access*
+     ```
+     Exit code 2 means the dialog is waiting: ask the user to answer it and run it again. Do the same for the library folder of phase 6 if Word will write there.
 6. Count the source pages. Over about 80 pages, plan the page-range chunks of section 2.1. Show the plan in one table (phase or chunk, work, model, effort), then start the first phase at once, in the same turn.
 
 ## 2. Assignment table
@@ -99,6 +104,7 @@ Files yours: <"Files it may edit" column> · Not yours: every other file.
 Done when: venv/bin/python qa/gate.py <n> [--pages A-B | --part k] prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
 Decisions: do not decide deviations from the source yourself. Record them in HANDOFF.md parts (b)/(c) and list them in the report.
+     (phases 4a and 4b, when `## Run decisions` says "fix obvious typos": fix such a typo where you meet it, one by one against the page image, and record it in part (c) as "fixed: old → new")
 The user is not watching: never ask the user; anything you cannot settle goes in the report as BLOCKED.
 Same step fails twice: stop and report BLOCKED. After about 150 turns: write `## Continue here` in HANDOFF.md and report CONTINUE.
 End with the PHASE REPORT block (under about 30 lines; details in files), then `Lesson: ...` or `Lesson: none`.
@@ -136,10 +142,10 @@ An agent ends with a PHASE REPORT block (format in convert-standard and review-s
 - If `REVIEW_REPORT.md` has rows in part **(a)**:
   1. Send that list to the **phase 4a** agent to fix (SendMessage). If it no longer answers, start a new phase 4a agent (Sonnet, high) with the list in its brief.
   2. When gate 4a passes again, run gate 4b. Fixes change some `REVIEW` lines; if it fails, send the new lines to the **phase 4b** agent (or a new one, Opus, high) to conclude, until gate 4b passes.
-  3. Then send the **same review agent** the list of fixed places to re-check exactly those (`--recheck`). With parts: send each place to the reviewer whose range holds it, then run `qa/review_merge.py` again.
+  3. Then send the **same review agent** the list of fixed places to re-check (`--recheck`): every page that holds a fix, compared character by character, not only the fixed spot, because a fix can break the text next to it. With parts: send each place to the reviewer whose range holds it, then run `qa/review_merge.py` again.
   4. At most 2 rounds; beyond that, stop (section 6).
 - Parts **(b)** and **(c)**: apply the policy from `## Run decisions`; do not ask again.
-  - Items the policy changes (normalizations to undo, obvious typos to fix) go to the phase 4a agent as one list, followed by gate 4b and a re-review of exactly those places, as for part (a).
+  - Items the policy changes (normalizations to undo, obvious typos to fix) go to the phase 4a agent as one list, followed by gate 4b and a re-review of those pages, as for part (a). Each changed line gets a new `REVIEW` id, so gate 4b fails until a phase 4b agent concludes them: plan that 4b rerun with the fix (on TCVN 10304:2025 it was missed and cost an extra round). Typos found before phase 5 are cheaper: with the "fix obvious typos" policy, phases 4a and 4b fix them when they meet them (section 3 brief), so they are concluded in the same 4b pass.
   - Items kept as they are stay listed in `REVIEW_REPORT.md` for the final report.
 - Then start phase 6 with the library folder and the backup rule from `## Run decisions`. If the user chose "work folder only", skip phase 6.
   - Never overwrite a file without the backup the user chose; if they chose to leave existing files, stop before phase 6 and say which files exist.

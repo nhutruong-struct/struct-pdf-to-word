@@ -131,7 +131,7 @@ Run `venv/bin/python qa/gate.py 5` (with `--part K` for a page range) to make su
   ```
   Status `CONTINUE`: after about 150 turns, stop at a clean point and add `## Continue here` to your report file (what is checked, what is left); the Coordinator starts a fresh reviewer for the rest. Keep the PHASE REPORT under about 30 lines; the findings are in the report file.
 - **`--recheck`**: the Coordinator sends the list of places fixed since the last round.
-  - Re-check **exactly those places** in the new `out.pdf`, and rerun the automatic checks.
+  - Re-check **every page that holds a fix** in the new `out.pdf`, character by character over the whole page, not only the fixed spot (a fix round can break the text next to it), and rerun the automatic checks.
   - Update `REVIEW_REPORT.md` (or your part file, with `--part K`): mark each (a) row as fixed correctly or not, and add any new error you find.
   - Report again in the same format.
 
@@ -139,5 +139,5 @@ Run `venv/bin/python qa/gate.py 5` (with `--part K` for a page range) to make su
 
 At the end, tell the user briefly:
 - the number of items in (a), (b), (c);
-- if (a) is not zero: go back to phase 4a to fix (convert-standard), then phase 4b for the `REVIEW` lines that changed (new rows in `qa/review_conclusions.tsv`), then re-review exactly the fixed places;
+- if (a) is not zero: go back to phase 4a to fix (convert-standard), then phase 4b for the `REVIEW` lines that changed (new rows in `qa/review_conclusions.tsv`), then re-review the pages that hold the fixes;
 - if (a) is zero and the user approves (b) and (c): go on to phase 6 to file the result.

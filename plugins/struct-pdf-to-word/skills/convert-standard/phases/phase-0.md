@@ -13,5 +13,6 @@ Also needed: `../reference/standard-json.md`; lesson "Measure the page geometry 
    - `skip_pages`: pages that are not body content (back cover, contents, foreword);
    - `first_body_page`: the first page of body content;
    - `page_offset`, `header_y`, `footer_y`: printed page number versus PDF page number, and the header/page-number zones. `gate.py 0` reads the printed page numbers and header positions from the PDF and reports the right values if yours differ;
-   - `foreword`: the foreword **copied verbatim** from the PDF.
+   - `foreword`: the foreword **copied verbatim** from the PDF, with `*italic*` where the page sets it (a literal asterisk is `\*`, typed `"\\*"` in JSON);
+   - the front matter the source shows: `toc_levels` 3 if its TOC lists `###` clauses, `foreword_in_toc` if its TOC lists "Lời nói đầu", `cover_subtitle_place` `"code"` for an edition line under the document number. An introduction ("Lời giới thiệu") has no key: phase 1 carries it in `src.txt` (`../reference/standard-json.md`).
 4. Write into `HANDOFF.md`: the source's page count, numbered equation count, table count and figure count (counted from the PDF). These are the reference numbers for later phases.

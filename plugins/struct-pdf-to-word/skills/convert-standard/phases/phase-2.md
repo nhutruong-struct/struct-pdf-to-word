@@ -33,5 +33,5 @@ Gate:
    ```bash
    venv/bin/python qa/greek.py out.pdf
    ```
-   They must match the source. Look at the context of any difference with `qa/greekctx.py out_f.docx`.
+   The counts are a pointer, not a proof: they cover the whole document, and Word math subscripts come out of `out.pdf` garbled, so a letter inside an equation can be counted wrong on either side. Look at the context of any difference with `qa/greekctx.py out_f.docx`; Greek letters inside equations are confirmed on the `eqsheet.py` images. The `φ+ϕ` row adds the two: Word's math font draws φ (U+03C6) and ϕ (U+03D5) the other way round from many source fonts, so check the **shape** on the images (lesson in `../reference/lessons.md`).
 4. The number of equation numbers `(n)` in `out.pdf` equals the count recorded in phase 0.
