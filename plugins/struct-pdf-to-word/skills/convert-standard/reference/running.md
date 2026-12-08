@@ -50,7 +50,7 @@ Recommended (Claude Code, desktop app or CLI): open **one Coordinator session** 
 
 The Coordinator:
 1. Names its session after the PDF where the app offers a session-title tool ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025"; in the CLI, rename it with `/rename`), runs `setup.sh`, then asks **every decision once, at the start**: the library folder (and whether to back up and replace files already there), whether to keep the normalizations of part (b), and whether to keep suspected source errors of part (c) verbatim or fix obvious typos. The answers go in `HANDOFF.md` under `## Run decisions`.
-2. Runs each phase as one of the plugin's **background agents**, with the model and effort from the table in `WORKFLOW.md` section 1, and starts the next phase itself as soon as the gate passes. Long standards run phases 2, 3, 4 and 6 in page-range chunks and phase 7 as parallel parts. Nobody has to click anything between phases.
+2. Runs each phase as one of the plugin's **background agents**, with the model and effort from the table in `WORKFLOW.md` section 1, and starts the next phase itself as soon as the gate passes. Long standards run phases 2, 3, 4 and 6 in lanes side by side and phase 7 as parallel parts. Nobody has to click anything between phases.
    - Not `start_session`: the desktop app does not let a session start sessions on its own turns, only show cards for the user to click.
 3. After each agent, **runs the gate itself** (`qa/gate.py <phase>`) and does not trust the agent's report.
    - Not passing: sends the defects back to that same agent.
@@ -72,7 +72,7 @@ It reads the transcripts Claude Code keeps for the work folder (`~/.claude/proje
 
 For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the Mac awake. Word may ask once for access to a folder it has not saved into before.
 
-The Coordinator **never edits content itself**. Phases run **one after another**, because phases 1–6 all edit `ex/src.txt`; only the read-only review parts of phase 7 run side by side.
+The Coordinator **never edits content itself**. In one folder, phases run **one after another**, because phases 1–6 all edit `ex/src.txt`. A long standard is cut into lanes, folders of their own that run side by side (below); the read-only review parts of phase 7 also run side by side.
 
 You can still run each phase by hand with `/struct-pdf-to-word:convert-standard "<work folder>"`.
 
@@ -85,7 +85,10 @@ You can still run each phase by hand with `/struct-pdf-to-word:convert-standard 
   - what to do with **suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (never a number, symbol or formula);
   - the start phase, only for a work folder that already has progress.
 - **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the Mac awake and sends push notifications where the tools exist.
-- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3, 4 and 6 run as consecutive agents of about 60 pages each (6: about 100 `REVIEW` lines each) (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
+- **Long standards** (over about 80 pages) run in **lanes**. After phase 1 the Coordinator cuts the work folder into lanes of about 60 source pages at clause or appendix headings (`scripts/lanes.py split --cut "# 6@61" …`); each lane is a folder `lanes/<k>/` with its part of `ex/` and its own `HANDOFF.md`, and every check there reads only the lane's part of `src.pdf`. Phases 2 → 3 → 4 run one after another inside a lane, the lanes side by side, each gated in its folder with `qa/gate.py <phase>`. `lanes.py join` puts them back together for phase 5; phase 6 runs in lanes again (about 100 `REVIEW` lines each), then a last join, build and gates 5 and 6 on the whole document. The review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
+  - **How many at once:** `max_lanes` in `standard.json` (default 3). Lanes cut the time, not the tokens: about the same tokens are spent in a shorter time, so three Opus agents at once reach a plan's rate limit three times as fast. Lower it to 2 when the run hits rate limits.
+  - **Word** converts one document at a time: `finalize.sh` takes a lock, so a lane's finalize waits while another lane's runs (`FINALIZE_LOCK_WAIT`, default 1800 s). In a lane Word works in the work folder, which it was granted at the start.
+  - `tests/lanes/run.sh` in the plugin's repository runs split, three lanes in parallel, join and the gates end to end on a synthetic document.
 - **Review fixes.** Findings in part (a) go back to phase 5, then 6, then the reviewer re-checks exactly those places; at most two rounds.
 - **It stops early only** when a phase fails its gate twice, an agent reports `BLOCKED`, part (a) is still not clean after two fix rounds, or a step needs a decision the start questions did not cover. It then says what failed and asks one question.
 - **Final report.** Where the Word file and PDF are, every (b)/(c) item and what was done with it, and the turns and tokens of each agent.

@@ -17,7 +17,7 @@ Also needed: `../reference/src-syntax.md` (`@EQ`, `@MATH`); in `../reference/les
 - **Never trust extracted text for symbols.** PDFs use subset-embedded fonts and are often misread, e.g. `т` for `m`, `#` for the subscript `f`. Always look at the source image.
 - Inline symbols in `src.txt` (`$W_{k}$`, `$z_{e}$`…) are checked against the source image too.
 - Read the source with crops (`scripts/zoom.py src.pdf src.pdf <png> <page> x0 y0 x1 y1 [dpi]`, or the equation's rectangle in `ex/rects.json`), not whole pages: a crop at 150–200 dpi shows a subscript better than a page and costs far less.
-- A long standard is done in chunks of about 60 source pages (`Pages: A-B` in the brief): only the equations on those pages, gate `qa/gate.py 2 --pages A-B`.
+- A long standard is done in lanes (`Lane: k` in the brief, WORKFLOW.md section 1): work in the lane folder `lanes/<k>/` as in a work folder, only on its part; its gate `qa/gate.py 2` there checks the lane's part only. Without lanes, a chunk of pages in one folder (`Pages: A-B` in the brief): only the equations on those pages, gate `qa/gate.py 2 --pages A-B`.
 
 Gate:
 1. Rebuild:
@@ -28,7 +28,7 @@ Gate:
    ```bash
    venv/bin/python qa/eqsheet.py out.pdf
    ```
-   An equation typed from a text line, or one whose band holds more than the equation, has no source crop (a red strip). Write its rectangle, `{"key": [page, x0, y0, x1, y1]}` in PDF points as in `ex/rects.json`, to a file of your own such as `qa/out/eq-rects-p1-55.json`, and add `--rects qa/out/eq-rects-p1-55.json` (repeatable; files of earlier chunks too). Do not patch `eqsheet.py` or edit `ex/rects.json` for this: `tabcmp.py` reads it.
+   An equation typed from a text line, or one whose band holds more than the equation, has no source crop (a red strip). Write its rectangle, `{"key": [page, x0, y0, x1, y1]}` in PDF points as in `ex/rects.json`, to a file of your own such as `qa/out/eq-rects-p1-55.json`, and add `--rects qa/out/eq-rects-p1-55.json` (repeatable; files of earlier chunks too; in a lane, the file stays in the lane's `qa/out/`). Do not patch `eqsheet.py` or edit `ex/rects.json` for this: `tabcmp.py` reads it.
    Open **every** image `qa/eq*.png`, once each. Source on top, output below. Compare subscripts, exponents, fractions, roots, signs and equation numbers.
 3. Check the Greek letter counts:
    ```bash

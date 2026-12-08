@@ -1,6 +1,6 @@
 ---
 name: convert-standard
-description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–6 (0 prepare, 1 extraction, 2 equations, 3 tables, 4 figures, 5 build and checks, 6 REVIEW lines) and 8 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N [--pages A-B] (or as a phase agent) it runs exactly one phase, or one page-range chunk of it, for coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
+description: Convert a technical standard (TCVN, TCXDVN, QCVN…) from a text-layer PDF into a clean Word .docx with real equations, real tables, cover, header and TOC, plus a PDF exported from Word, while keeping every word, symbol, formula and number verbatim. Runs phases 0–6 (0 prepare, 1 extraction, 2 equations, 3 tables, 4 figures, 5 build and checks, 6 REVIEW lines) and 8 of the workflow, one phase per session, via a work folder and HANDOFF.md; with --phase N [--pages A-B] (or as a phase agent) it runs exactly one phase, or one lane (page-range part) of it, for coordinate-standard. Use when the user asks to convert, rewrite or reformat a standard PDF into Word, or to continue such a conversion.
 argument-hint: "<file.pdf | work folder> [--phase N] [--pages A-B]"
 ---
 
@@ -75,7 +75,8 @@ Talk to the user in their language (the source standards are usually Vietnamese)
 
 When the Coordinator starts you with `--phase N` (or the brief says "child mode"):
 - Do **exactly phase N** (`0`, `1`, `2`, `3`, `4`, `5`, `6`, `8`), and edit only the files the brief gives you. Do not move to another phase.
-- **`Pages: A-B`** in the brief (a chunk of a long standard): work only on the equations, tables or figures on those source pages and leave the rest as it is; your gate is `qa/gate.py N --pages A-B`. If the brief says you are the last chunk, `qa/gate.py N` without `--pages` must pass too; fix what it lists, even on earlier pages.
+- **`Lane: k`** in the brief (a lane of a long standard): the work folder is the lane folder `lanes/<k>/` and holds only your part; work there exactly as in a work folder and touch nothing outside it (other agents work in the other lanes at the same time). Your gate is `qa/gate.py N` in the lane folder.
+- **`Pages: A-B`** in the brief (a chunk of a long standard in one folder): work only on the equations, tables or figures on those source pages and leave the rest as it is; your gate is `qa/gate.py N --pages A-B`. If the brief says you are the last chunk, `qa/gate.py N` without `--pages` must pass too; fix what it lists, even on earlier pages.
 - Do not ask the user anything: the run is unattended and nobody may be at the screen. Record content decisions in `HANDOFF.md` parts (b)/(c) and mention them in the report; what you cannot settle is `BLOCKED`.
 - Before reporting done:
   - run `venv/bin/python qa/gate.py N` (with `--pages A-B` for a chunk) until it prints `GATE N: PASS`;

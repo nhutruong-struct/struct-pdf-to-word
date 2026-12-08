@@ -9,11 +9,14 @@ Each release has an optional one-line summary, then its changes under **Added** 
 ### Added
 
 - Lessons from TCVN 9386:2012 (230 pages, Letter size, no printed page numbers): `standard.json` `no_space` (regular expressions for text the build's spacing rules set as written, e.g. "(1)P"); `eqsheet.py --rects FILE.json` for source rectangles of equations with no band, without editing `ex/rects.json`.
+- Lanes for long standards: `scripts/lanes.py split|status|join|clear` cuts the work folder into page-range lanes (`lanes/<k>/`, each a small work folder with its part of `src.txt`, `eqs.txt`, `tables.json`), so phases 2 → 3 → 4 and phase 6 run side by side instead of one agent after another; `join` merges `standard.json` and `rects.json` key by key and the lanes' review conclusions and notes. Every check reads only the lane's part of `src.pdf` (`stdcfg.in_lane`), `REVIEW` ids stay whole-document positions, `standard.json` `max_lanes` (default 3) caps lanes at once, and `tests/lanes/run.sh` runs split, three parallel lanes, join and the gates on a synthetic document.
+- `qa/wsdiff.py`, run by gates 5 and 6: compares the spaces of `out.pdf` with the visible spaces of `src.pdf` (words by glyph geometry, punctuation kept, Symbol-font letters as Greek), so a space the build adds or loses ("(1) P") fails the gate until fixed or accepted under `gate_accept` `spacing source`.
 
 ### Changed
 
 - Phases are numbered 0–8 without letters: 3 tables (was 3a), 4 figures (3b), 5 build and checks (4a), 6 `REVIEW` lines (4b), 7 independent review (5), 8 filing (6); `phases/phase-<N>.md`, `qa/gate.py <N>`, skills, agents and the `HANDOFF.md` template follow. `gate.py` still reads 3a, 3b, 4a, 4b and `5 --part K` with a note; a plain `5` is now the build gate, and the combined `3` and `4` gates are gone. A running work folder from 2.7.0 or earlier reads its old status rows by the mapping in `WORKFLOW.md` section 1.
 - Lessons from TCVN 9386:2012: phase 4b chunks are cut by `REVIEW`-line count (about 100), not pages; parallel reviewers keep their scratch files in `qa/part<K>/` and compare a whitespace-preserving token list, since `textdiff.py` ignores spaces; phase 4a compares the spaces the build adds and measures long `SYM` symbols; `reference/lessons.md` lists the tool defects still open with their workarounds.
+- `finalize.sh` takes a lock, so runs from several lanes or work folders take turns in Word (waits up to `FINALIZE_LOCK_WAIT`, exit code 3 after that; a stale lock is taken over); in a lane Word works in the work folder; a run Word drops with -609 is tried once more. The coordinate-standard skill, WORKFLOW, the phase files, `running.md` and the `HANDOFF.md` template describe lanes instead of consecutive page-range chunks (still available with `--pages`).
 
 ### Fixed
 

@@ -2,6 +2,10 @@ import os
 import fitz, re, sys, collections, unicodedata
 import docx
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
+sys.path.insert(0, S + 'scripts')
+import stdcfg  # first_body_page; in a lane (lane.json) only the lane's part of src.pdf is read
+CFG = stdcfg.load()
+FIRST = int(CFG['first_body_page'])
 NUM = re.compile(r"[a-zà-ỹđ]{2,}")
 def nums(t):
     t = unicodedata.normalize('NFC', t)
@@ -25,8 +29,8 @@ def is_fig(pno, bb):
 sc = collections.defaultdict(collections.Counter)
 cur = None
 for i, p in enumerate(src):
-    if i < 5: continue
-    tabs = p.find_tables().tables
+    if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+    tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
     caps = []
     for b in p.get_text('dict')['blocks']:
         for l in b.get('lines', []):
@@ -68,8 +72,8 @@ if len(sys.argv) > 2:
     # sequences for chosen keys
     seq_s = collections.defaultdict(list); cur = None
     for i, p in enumerate(src):
-        if i < 5: continue
-        tabs = p.find_tables().tables
+        if i + 1 < FIRST or not stdcfg.lane_has_page(i + 1): continue
+        tabs = [t for t in p.find_tables().tables if stdcfg.in_lane(i + 1, t.bbox[1])]
         caps = []
         for b in p.get_text('dict')['blocks']:
             for l in b.get('lines', []):

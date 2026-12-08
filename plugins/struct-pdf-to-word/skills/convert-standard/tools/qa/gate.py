@@ -8,6 +8,8 @@ The ids of plugin 2.7 and earlier, 3a, 3b, 4a and 4b, are still read as 3, 4, 5 
 "5 --part K" as "7 --part K", with a note; the old 5 alone now means the build gate.
 --pages A-B (phases 2, 3, 4, 6): check only what lies on source pages A to B, for one chunk
 of a long document; the last chunk runs the gate without --pages.
+In a lane folder (lane.json, scripts/lanes.py) phases 2-6 check the lane's part of the source
+against the lane's output, with no --pages.
 --part K (phase 7): check REVIEW_REPORT.part<K>.md, written by the reviewer of one page range.
 Uses out.docx (phase 1), out_f.docx + out.pdf (phases 2-6), REVIEW_REPORT.md (phase 7).
 Every line is CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED <detail>; the last line is GATE <n>: PASS | FAIL.
@@ -30,7 +32,7 @@ LOG = []          # every line, for qa/out/gate-<phase>.txt
 SHOW = 6          # detail lines shown per CHECK without --all
 VERBOSE = "--all" in sys.argv
 OUTFILE = {"structure": None, "spacing": "spacing", "charset": "charset", "table numbers": "tabcmp",
-           "textdiff REVIEW lines": "textdiff", "unjoined lines": "wraps"}
+           "textdiff REVIEW lines": "textdiff", "unjoined lines": "wraps", "spacing against the source": "wsdiff"}
 
 
 def check(name, status, detail=""):
@@ -73,14 +75,15 @@ COLNUM = re.compile(r"\(\d+\)")
 EQLABEL = re.compile(r".*?\(((?:\d+|[A-Z]\.\d+)(?:\.\d+)*[a-z]?)\)")
 
 
-def eqnums(pdf, first, looks=None):
+def eqnums(pdf, first, looks=None, lane=False):
     """[(equation number, page)] of the numbers printed at the right edge of the text.
     Labels typed with look-alike letters are read as Latin; when `looks` is a list, it gets
-    (label as printed, page) for each of them."""
+    (label as printed, page) for each of them.  lane=True (src.pdf in a lane) reads only the
+    lane's part of the pages."""
     import fitz
     out = []
     for i, p in enumerate(fitz.open(pdf)):
-        if i + 1 < first:
+        if i + 1 < first or (lane and not stdcfg.lane_has_page(i + 1)):
             continue
         tabs = None  # table areas, found only on pages with a candidate
         lines = [l for b in p.get_text("dict")["blocks"] for l in b.get("lines", [])]
@@ -92,6 +95,8 @@ def eqnums(pdf, first, looks=None):
             t = raw.translate(HOMOGLYPHS)
             m = EQLABEL.fullmatch(t)
             if not (m and l["bbox"][0] > p.rect.width * 0.75):
+                continue
+            if lane and not stdcfg.in_lane(i + 1, l["bbox"][1]):
                 continue
             x0, y0, x1, y1 = l["bbox"]
             if COLNUM.fullmatch(t) and any(b[0] < x0 and b[1] < y1 and b[3] > y0 for b in colnums):
@@ -120,8 +125,15 @@ def key_page(key):
     return int(m.group(1)) if m else None
 
 
+LANE = stdcfg.lane()   # lane.json: this folder is a lane of scripts/lanes.py; every tool reads its part only
+
+
 def where():
-    return f" (source pages {PAGES[0]}-{PAGES[1]})" if PAGES else ""
+    if PAGES:
+        return f" (source pages {PAGES[0]}-{PAGES[1]})"
+    if LANE:
+        return f" (lane {LANE['lane']}, source pages {LANE['pages'][0]}-{LANE['pages'][1]})"
+    return ""
 
 
 def gate_structure(docx):
@@ -143,7 +155,8 @@ def gate_structure(docx):
                 check(f"structure {kind} {key}", "ACCEPTED", accept[key])
             else:
                 bad.append(l)
-        ok = not bad and m.group(1) != "0"
+        # none in the source is a failed read, except in a lane, whose part may hold none
+        ok = not bad and (m.group(1) != "0" or (LANE and m.group(2) == "0"))
         detail = f"source {m.group(1)}, docx {m.group(2)}, differences {len(bad)}"
         if bad:
             detail += "\n" + "\n".join(bad)
@@ -154,7 +167,7 @@ def gate_equations(manual=True):
     if not (need("out.pdf") and need("ex/eqs.txt") and need("ex/src.txt")):
         return
     looks = []
-    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"]), looks) if in_pages(p)]
+    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"]), looks, lane=True) if in_pages(p)]
     b = [n for n, _ in eqnums(path("out.pdf"), 1)]
     accept = CFG.get("gate_accept", {}).get("equation numbers", {})
     for n in sorted(set(a + b) & set(accept)):
@@ -201,7 +214,7 @@ def gate_tables(manual=True):
             check(f"table {l.split()[1]}", "ACCEPTED", accept[l.split()[1]])
     grid = [l.split()[1] for l in lines if re.search(r"\bsrc 0\b", l)]
     ok_n = sum(l.startswith("OK") for l in lines)
-    check("table numbers", "PASS" if not bad and (lines or PAGES) else "FAIL",
+    check("table numbers", "PASS" if not bad and (lines or PAGES or LANE) else "FAIL",
           f"{ok_n} OK{where()}" + ("\n" + "\n".join(bad) if bad else ""))
     if not manual:
         return
@@ -299,6 +312,26 @@ def gate_wraps():
             bad.append(l)
     check("unjoined lines", "PASS" if not bad else "FAIL",
           f"unjoined: {len(bad)}" + ("\n" + "\n".join(bad) if bad else ""))
+
+
+def gate_wsdiff():
+    """Spaces the build added or lost against the visible spaces of the source (qa/wsdiff.py)."""
+    if not need("out.pdf"):
+        return
+    rc, out = run("qa/wsdiff.py", "out.pdf")
+    m = re.search(r"spacing places: (\d+) \(accepted (\d+)\)", out)
+    if not m:
+        check("spacing against the source", "FAIL", "no result: " + out.strip()[-300:])
+        return
+    lines = [l for l in out.splitlines() if l.startswith("SPACE")]
+    if PAGES is not None:
+        lines = [l for l in lines if in_pages(int(re.match(r"SPACE p(\d+)", l).group(1)))]
+    if m.group(2) != "0":
+        check("spacing against the source (accepted)", "ACCEPTED", f"{m.group(2)} places under gate_accept \"spacing source\"")
+    check("spacing against the source", "PASS" if not lines else "FAIL",
+          f"{len(lines)} places{where()} where only the spaces differ from the source page (a space the "
+          "build added or lost, a tab inside a symbol): fix them (`no_space`, src.txt) or, checked on "
+          "the page, list the [key] under gate_accept \"spacing source\"" + ("\n" + "\n".join(lines) if lines else ""))
 
 
 CONCLUSIONS = "qa/review_conclusions.tsv"
@@ -438,6 +471,9 @@ if phase in OLD_IDS or (phase == "5" and opt("--part")):
     print(f"note: phase {phase} is now phase {new} (phases are numbered 0-8 now); "
           f"run qa/gate.py {new}", file=sys.stderr)
     phase = new
+if LANE and phase not in ("2", "3", "4", "5", "6"):
+    sys.exit(f"this folder is lane {LANE['lane']}: phases 2-6 run in a lane; run phase {phase} in the work folder "
+             "(scripts/lanes.py join first)")
 if opt("--pages"):
     m = re.fullmatch(r"(\d+)-(\d+)", opt("--pages"))
     if not m or phase not in ("2", "3", "4", "6"):
@@ -479,10 +515,10 @@ elif phase == "5":
     gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures(manual=False)
     if need("out_f.docx"):
         gate_spacing("out_f.docx"); gate_charset("out_f.docx")
-    gate_wraps()
+    gate_wraps(); gate_wsdiff()
     check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
 elif phase == "6":
-    stale(); gate_review_lines()
+    stale(); gate_review_lines(); gate_wsdiff()
 elif phase == "7":
     k = opt("--part")
     gate_report(f"REVIEW_REPORT.part{k}.md" if k else "REVIEW_REPORT.md")

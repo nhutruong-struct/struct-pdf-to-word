@@ -22,4 +22,4 @@ Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 3`, which run
    venv/bin/python qa/tabwords.py out_f.docx
    ```
    No glued or misread words left in tables.
-3. The table count equals the count recorded in phase 0.
+3. The table count equals the count recorded in phase 0 (in a lane, `lanes/<k>/`: the tables on its pages; the whole count is checked after `lanes.py join`).
