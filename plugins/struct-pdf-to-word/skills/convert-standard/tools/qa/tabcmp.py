@@ -20,7 +20,7 @@ NUM = re.compile(r"\d+(?:,\d+)?")
 def nums(t):
     t = unicodedata.normalize('NFC', t)
     return NUM.findall(t)
-CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+(?:\.\d+)*[ab]?)\b")   # Bảng 4, 4a, F.2, 3.1
+CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+(?:\.\d+)*[ab]?)\b")   # Bảng 4, 12a, F.2, 3.1
 
 
 def is_dash_caption(s):

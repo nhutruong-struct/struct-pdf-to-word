@@ -2,7 +2,7 @@
 
 usage: merge_figs.py            (run from anywhere; edits ex/src.txt, writes ex/img/m<page>_<n>.png)
 
-standard.json "merge_figs": {"<caption prefix>": option}, e.g. {"Hình D.1": null, "Hình F.5a": "Mặt bằng"}.
+standard.json "merge_figs": {"<caption prefix>": option}, e.g. {"Hình D.1": null, "Hình F.15a": "Mặt bằng"}.
 For each caption (a continuation caption "(tiếp theo)" / "(kết thúc)" is a figure of its own and
 is not matched) the group is the run of lines just above it that belong to the figure: `@FIG`
 pieces, `@C` / `> **…**` sub-captions, plain text lines that start with a sub-figure label

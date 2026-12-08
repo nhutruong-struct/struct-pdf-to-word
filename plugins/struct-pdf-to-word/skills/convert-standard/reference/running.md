@@ -11,8 +11,8 @@ Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md)
 **Install the plugin** `struct-pdf-to-word`: see the repository `README.md`.
 It provides:
 - `/struct-pdf-to-word:coordinate-standard`: runs all phases unattended through the plugin's agents (Claude Code);
-- `/struct-pdf-to-word:convert-standard`: phases 0–4 and 6;
-- `/struct-pdf-to-word:review-standard`: phase 5.
+- `/struct-pdf-to-word:convert-standard`: phases 0–6 and 8;
+- `/struct-pdf-to-word:review-standard`: phase 7.
 
 **Work folder** (one per standard, created by `setup.sh`):
 
@@ -23,14 +23,14 @@ It provides:
 ├── HANDOFF.md       ← status, remaining work, normalizations awaiting approval
 ├── scripts/, qa/    ← tools (copied from the plugin; rerunning setup.sh refreshes them)
 ├── qa/out/          ← full output of the checks and the gate (read with grep or a line range)
-├── qa/review_conclusions.tsv ← phase 4b: one conclusion per REVIEW line
+├── qa/review_conclusions.tsv ← phase 6: one conclusion per REVIEW line
 ├── venv/            ← Python environment
-└── ex/              ← intermediate data (created in phase 1, edited in phases 1–3)
+└── ex/              ← intermediate data (created in phase 1, edited in phases 1–6)
 ```
 
 The folder names `scripts`, `qa`, `ex`, `img` are used directly by the code; keep them lowercase.
 
-**Standards library** (phase 6): a folder the user chooses (ask once if it is not known). Suggested layout:
+**Standards library** (phase 8): a folder the user chooses (ask once if it is not known). Suggested layout:
 
 ```
 <library>/<document number>/<year>/
@@ -50,15 +50,15 @@ Recommended (Claude Code, desktop app or CLI): open **one Coordinator session** 
 
 The Coordinator:
 1. Names its session after the PDF where the app offers a session-title tool ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025"; in the CLI, rename it with `/rename`), runs `setup.sh`, then asks **every decision once, at the start**: the library folder (and whether to back up and replace files already there), whether to keep the normalizations of part (b), and whether to keep suspected source errors of part (c) verbatim or fix obvious typos. The answers go in `HANDOFF.md` under `## Run decisions`.
-2. Runs each phase as one of the plugin's **background agents**, with the model and effort from the table in `WORKFLOW.md` section 1, and starts the next phase itself as soon as the gate passes. Long standards run phases 2, 3a, 3b and 4b in page-range chunks and phase 5 as parallel parts. Nobody has to click anything between phases.
+2. Runs each phase as one of the plugin's **background agents**, with the model and effort from the table in `WORKFLOW.md` section 1, and starts the next phase itself as soon as the gate passes. Long standards run phases 2, 3, 4 and 6 in page-range chunks and phase 7 as parallel parts. Nobody has to click anything between phases.
    - Not `start_session`: the desktop app does not let a session start sessions on its own turns, only show cards for the user to click.
 3. After each agent, **runs the gate itself** (`qa/gate.py <phase>`) and does not trust the agent's report.
    - Not passing: sends the defects back to that same agent.
    - Failing twice: stops and tells you (with a push notification where available).
-4. Runs a **completely fresh** independent review agent (phase 5).
-   - Findings in part (a): sends them back to phase 4a to fix, then has the reviewer re-check exactly what was fixed.
-   - Parts (b) and (c): applies the decisions from step 1; changes go through phase 4a and a re-check the same way.
-5. Runs phase 6 to file the result, then reports where the Word file is and what was done with each (b)/(c) item, so you can reverse any of them, and how many turns and tokens each agent used (`qa/usage.py`, also written to `HANDOFF.md` → `## Usage`).
+4. Runs a **completely fresh** independent review agent (phase 7).
+   - Findings in part (a): sends them back to phase 5 to fix, then has the reviewer re-check exactly what was fixed.
+   - Parts (b) and (c): applies the decisions from step 1; changes go through phase 5 and a re-check the same way.
+5. Runs phase 8 to file the result, then reports where the Word file is and what was done with each (b)/(c) item, so you can reverse any of them, and how many turns and tokens each agent used (`qa/usage.py`, also written to `HANDOFF.md` → `## Usage`).
 
 The Coordinator stays small: it runs on Sonnet (medium), keeps its own turns short, and sends work outside the conversion (a plugin fix, a release, an ad-hoc layout tweak) to a new session instead of doing it itself. On TCVN 5574 the Coordinator ran on Opus for 272 turns, 22 % of the whole run, because plugin fixes and a release were done inside it.
 
@@ -72,7 +72,7 @@ It reads the transcripts Claude Code keeps for the work folder (`~/.claude/proje
 
 For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the Mac awake. Word may ask once for access to a folder it has not saved into before.
 
-The Coordinator **never edits content itself**. Phases run **one after another**, because phases 1–4 all edit `ex/src.txt`; only the read-only review parts of phase 5 run side by side.
+The Coordinator **never edits content itself**. Phases run **one after another**, because phases 1–6 all edit `ex/src.txt`; only the read-only review parts of phase 7 run side by side.
 
 You can still run each phase by hand with `/struct-pdf-to-word:convert-standard "<work folder>"`.
 
@@ -85,8 +85,8 @@ You can still run each phase by hand with `/struct-pdf-to-word:convert-standard 
   - what to do with **suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (never a number, symbol or formula);
   - the start phase, only for a work folder that already has progress.
 - **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the Mac awake and sends push notifications where the tools exist.
-- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3a, 3b and 4b run as consecutive agents of about 60 pages each (4b: about 100 `REVIEW` lines each) (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
-- **Review fixes.** Findings in part (a) go back to phase 4a, then 4b, then the reviewer re-checks exactly those places; at most two rounds.
+- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3, 4 and 6 run as consecutive agents of about 60 pages each (6: about 100 `REVIEW` lines each) (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
+- **Review fixes.** Findings in part (a) go back to phase 5, then 6, then the reviewer re-checks exactly those places; at most two rounds.
 - **It stops early only** when a phase fails its gate twice, an agent reports `BLOCKED`, part (a) is still not clean after two fix rounds, or a step needs a decision the start questions did not cover. It then says what failed and asks one question.
 - **Final report.** Where the Word file and PDF are, every (b)/(c) item and what was done with it, and the turns and tokens of each agent.
 
@@ -98,13 +98,13 @@ For Codex, or to follow every step: open one new session per phase. Each session
 |---|---|---|
 | 0 | Sonnet, medium | `/struct-pdf-to-word:convert-standard "<file.pdf>"` |
 | 1 | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>"` |
-| 2, 3a | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 2` (then `--phase 3a`) |
-| 3b, 4a | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 3b` (then `--phase 4a`) |
-| 4b | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 4b` |
-| 5 | Opus, high, **new session** | `/struct-pdf-to-word:review-standard "<work folder>"` |
-| 6 | Sonnet, low | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 6` (after the review is approved) |
+| 2, 3 | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 2` (then `--phase 3`) |
+| 4, 5 | Sonnet, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 4` (then `--phase 5`) |
+| 6 | Opus, high | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 6` |
+| 7 | Opus, high, **new session** | `/struct-pdf-to-word:review-standard "<work folder>"` |
+| 8 | Sonnet, low | `/struct-pdf-to-word:convert-standard "<work folder>" --phase 8` (after the review is approved) |
 
-Without `--phase`, `convert-standard` continues from the first unfinished phase recorded in `HANDOFF.md`. A standard under 40 pages may combine phases 0+1 and 2+3a+3b in one session each. Phases 2, 3a, 4b and 5 never run on a smaller model or a lower effort, and Haiku is not used for this workflow: one wrong subscript or sign costs far more than the extra reasoning.
+Without `--phase`, `convert-standard` continues from the first unfinished phase recorded in `HANDOFF.md`. A standard under 40 pages may combine phases 0+1 and 2+3+4 in one session each. Phases 2, 3, 6 and 7 never run on a smaller model or a lower effort, and Haiku is not used for this workflow: one wrong subscript or sign costs far more than the extra reasoning.
 
 Gate output is stable and read by the Coordinator: one `CHECK <name>: PASS | FAIL | MANUAL | ACCEPTED` line per check and a last line `GATE <n>: PASS | FAIL`. `MANUAL` lines do not fail the gate but must be checked by eye; `ACCEPTED` is an exception declared with its reason under `gate_accept` in `standard.json`.
 
@@ -130,9 +130,9 @@ claude plugin update struct-pdf-to-word@struct-pdf-to-word
 codex plugin marketplace add nhutruong-struct/struct-pdf-to-word@master
 ```
 
-Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app) and ask Codex to use the `convert-standard` skill on the PDF. On Codex the phases run by hand: `convert-standard` for phases 0–4 and 6, and `review-standard` in a new session for phase 5. The Coordinator and the three agents need Claude Code. Use the strongest reasoning model at high effort for phases 2, 3a, 4b and 5. If something does not work on Codex, [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues/new/choose).
+Then install `struct-pdf-to-word` from the plugin list (`/plugins` in the Codex CLI, or the Plugins directory in the app) and ask Codex to use the `convert-standard` skill on the PDF. On Codex the phases run by hand: `convert-standard` for phases 0–6 and 8, and `review-standard` in a new session for phase 7. The Coordinator and the three agents need Claude Code. Use the strongest reasoning model at high effort for phases 2, 3, 6 and 7. If something does not work on Codex, [open an issue](https://github.com/nhutruong-struct/struct-pdf-to-word/issues/new/choose).
 
-The plugin also ships three agents that the Coordinator starts: `standard-phase-sonnet` (phases 0, 1, 3b, 4a, 6), `standard-phase-opus` (phases 2, 3a, 4b) and `standard-reviewer` (phase 5, read-only).
+The plugin also ships three agents that the Coordinator starts: `standard-phase-sonnet` (phases 0, 1, 4, 5, 8), `standard-phase-opus` (phases 2, 3, 6) and `standard-reviewer` (phase 7, read-only).
 
 ## Tokens and cost
 

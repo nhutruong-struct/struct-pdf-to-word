@@ -2,7 +2,7 @@
 
 usage: structure.py out.docx
 Clause numbers = bold '8.3.1' / 'F.12.2' at the start of a line (source) or of a paragraph (docx).
-Captions = 'Bảng X' / 'Hình X' followed by '–' or '-', X like 4, 4a, G1, F.2, 3.1, 7.5.I
+Captions = 'Bảng X' / 'Hình X' followed by '–' or '-', X like 4, 12a, G1, F.2, 3.1, 7.5.I
 (continuations '(tiếp theo)/(kết thúc)' dropped). Lines inside tables are not read on either side
 (numbers in table cells are not clause numbers).
 Both lists must be identical; differences are printed with difflib.

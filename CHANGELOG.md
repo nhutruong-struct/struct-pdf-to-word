@@ -12,6 +12,7 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ### Changed
 
+- Phases are numbered 0–8 without letters: 3 tables (was 3a), 4 figures (3b), 5 build and checks (4a), 6 `REVIEW` lines (4b), 7 independent review (5), 8 filing (6); `phases/phase-<N>.md`, `qa/gate.py <N>`, skills, agents and the `HANDOFF.md` template follow. `gate.py` still reads 3a, 3b, 4a, 4b and `5 --part K` with a note; a plain `5` is now the build gate, and the combined `3` and `4` gates are gone. A running work folder from 2.7.0 or earlier reads its old status rows by the mapping in `WORKFLOW.md` section 1.
 - Lessons from TCVN 9386:2012: phase 4b chunks are cut by `REVIEW`-line count (about 100), not pages; parallel reviewers keep their scratch files in `qa/part<K>/` and compare a whitespace-preserving token list, since `textdiff.py` ignores spaces; phase 4a compares the spaces the build adds and measures long `SYM` symbols; `reference/lessons.md` lists the tool defects still open with their workarounds.
 
 ### Fixed

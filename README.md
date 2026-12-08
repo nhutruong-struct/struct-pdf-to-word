@@ -59,7 +59,7 @@ Open a Claude Code session on **Sonnet, effort medium**, in **auto mode** or **a
 2. It then runs every phase unattended as a background agent, checks each gate itself, sends defects back, runs the independent review and files the Word file and PDF.
 3. It stops early only when a phase fails its gate twice or a step needs a decision it has not been given; otherwise it reports where the files are.
 
-Other commands: `/struct-pdf-to-word:convert-standard` (phases 0–4 and 6 by hand) and `/struct-pdf-to-word:review-standard` (phase 5). Details, running the phases by hand and long standards: [running.md](plugins/struct-pdf-to-word/skills/convert-standard/reference/running.md).
+Other commands: `/struct-pdf-to-word:convert-standard` (phases 0–6 and 8 by hand) and `/struct-pdf-to-word:review-standard` (phase 7). Details, running the phases by hand and long standards: [running.md](plugins/struct-pdf-to-word/skills/convert-standard/reference/running.md).
 
 ## Phases
 
@@ -68,12 +68,12 @@ Other commands: `/struct-pdf-to-word:convert-standard` (phases 0–4 and 6 by ha
 | 0 | Prepare the work folder, count equations, tables and figures | Sonnet | medium |
 | 1 | Extract, clean and structure the text | Sonnet | high |
 | 2 | Retype every equation | **Opus** | high |
-| 3a | Tables | **Opus** | high |
-| 3b | Figures | Sonnet | high |
-| 4a | Build the .docx, export the PDF, run every automatic check | Sonnet | high |
-| 4b | Conclude every `REVIEW` line against the source page image | **Opus** | high |
-| 5 | **Independent review** (a fresh agent, read-only) | **Opus** | high |
-| 6 | Deliver and file | Sonnet | low |
+| 3 | Tables | **Opus** | high |
+| 4 | Figures | Sonnet | high |
+| 5 | Build the .docx, export the PDF, run every automatic check | Sonnet | high |
+| 6 | Conclude every `REVIEW` line against the source page image | **Opus** | high |
+| 7 | **Independent review** (a fresh agent, read-only) | **Opus** | high |
+| 8 | Deliver and file | Sonnet | low |
 
 Each phase has a gate (`qa/gate.py <phase>`) that must pass before the next one starts. Gates per phase: [WORKFLOW.md](plugins/struct-pdf-to-word/skills/convert-standard/WORKFLOW.md).
 

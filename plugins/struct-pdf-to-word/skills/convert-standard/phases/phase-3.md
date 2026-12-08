@@ -1,4 +1,4 @@
-# Phase 3a. Tables — Opus 5.5, high
+# Phase 3. Tables — Opus 5.5, high
 
 Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md) sections 1–3 first.
 Also needed: `../reference/src-syntax.md` (`@TABLE`, `@GRID`), `../reference/standard-json.md` (`table_fix`, `landscape_tables`, `gate_accept`); in `../reference/lessons.md` the lessons on table borders and `gate_accept`.
@@ -10,7 +10,7 @@ Also needed: `../reference/src-syntax.md` (`@TABLE`, `@GRID`), `../reference/sta
 - **Empty source cells** stay empty.
 - The same misread in many cells (a look-alike letter, a lost space) is fixed with `scripts/sweep.py`, which also sweeps `ex/tables.json`.
 
-Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 3a`, which runs:
+Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 3`, which runs:
 1. ```bash
    venv/bin/python qa/tabcmp.py out_f.docx
    ```

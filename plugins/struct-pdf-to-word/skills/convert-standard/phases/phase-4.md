@@ -1,4 +1,4 @@
-# Phase 3b. Figures — Sonnet 5.5, high
+# Phase 4. Figures — Sonnet 5.5, high
 
 Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md) sections 1–3 first.
 Also needed: `../reference/src-syntax.md` (`@FIG`), `../reference/standard-json.md` (`merge_figs`).
@@ -10,4 +10,4 @@ Also needed: `../reference/src-syntax.md` (`@FIG`), `../reference/standard-json.
   ```
 - Text inside a figure is part of the cropped image; legends (`LEGH`/`LEG`) and notes below it stay text.
 
-Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 3b`. Every `@FIG` key has its image in `ex/img/`; the figure count equals the count recorded in phase 0; compare every figure with the source page side by side (`scripts/zoom.py` on the figure's area; `scripts/side2.py` at low resolution when the whole page is needed): no piece missing, nothing cropped short. The table numbers are checked again automatically, so a figure edit that breaks a table is caught.
+Gate (after rebuilding as in phase 2): `venv/bin/python qa/gate.py 4`. Every `@FIG` key has its image in `ex/img/`; the figure count equals the count recorded in phase 0; compare every figure with the source page side by side (`scripts/zoom.py` on the figure's area; `scripts/side2.py` at low resolution when the whole page is needed): no piece missing, nothing cropped short. The table numbers are checked again automatically, so a figure edit that breaks a table is caught.

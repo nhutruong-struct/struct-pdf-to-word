@@ -121,8 +121,8 @@ for a0, a1, b0, b1 in groups:
         symbols += 1
         continue
     review.append((a0, a1, b0, b1))
-# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 4b writes it in
-# front of its conclusion in HANDOFF.md, and gate.py 4b checks that every id has one.
+# Each REVIEW line ends with an id [r1a2b3c] (source position + both sides): phase 6 writes it in
+# front of its conclusion in qa/review_conclusions.tsv, and gate.py 6 checks that every id has one.
 import hashlib
 for a0, a1, b0, b1 in review:
     ctx = ' '.join(stoks[max(0, a0 - 4):a0])
