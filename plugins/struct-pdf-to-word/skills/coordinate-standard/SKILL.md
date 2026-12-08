@@ -81,8 +81,9 @@ Over about 80 source pages, one agent holding every equation, table or `REVIEW` 
 - **Phases 2, 3a, 3b and 4b** run as consecutive agents, one per chunk, each with the same model and effort as its phase. They stay sequential, because they all edit `ex/src.txt`: start chunk k+1 only after chunk k passed its gate.
   - Brief: add `Pages: A-B. Work only on equations/tables/figures/REVIEW lines on these source pages; leave the others as they are.`
   - Gate of each chunk: `qa/gate.py <phase> --pages A-B`. The **last** chunk must also pass `qa/gate.py <phase>` without `--pages`; send the failures it lists to that last agent (they may lie in earlier chunks).
+  - **Phase 4b** chunks are cut by the number of `REVIEW` lines, not by pages: count them per page in `qa/out/textdiff.txt` after phase 4a and cut at about 100 lines per chunk (one agent below about 100 in all). TCVN 9386:2012 had 154 lines over 227 pages: 2 chunks, not 4.
 - **Phase 5** runs 2 or 3 reviewer agents **at the same time** (they only read), one per page range, started in the same turn.
-  - Brief: add `Pages: A-B · Part: k` and `--pages A-B --part k`; each writes `REVIEW_REPORT.part<k>.md`. Part 1 also does the whole-document totals (equations, tables, figures, pages) and the front matter.
+  - Brief: add `Pages: A-B · Part: k` and `--pages A-B --part k`; each writes `REVIEW_REPORT.part<k>.md` and keeps its own scripts and scratch files in `qa/part<k>/` (the parallel reviewers of TCVN 9386:2012 shared one scratch folder and overwrote each other's scripts). Part 1 also does the whole-document totals (equations, tables, figures, pages) and the front matter.
   - Gate of each part: `qa/gate.py 5 --part k`. When all parts pass their heading check, run `venv/bin/python qa/review_merge.py`, then `qa/gate.py 5` on the merged `REVIEW_REPORT.md`.
 - Phases 0, 1, 4a and 6 run as one agent each, whatever the length.
 

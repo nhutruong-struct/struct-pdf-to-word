@@ -85,7 +85,7 @@ You can still run each phase by hand with `/struct-pdf-to-word:convert-standard 
   - what to do with **suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (never a number, symbol or formula);
   - the start phase, only for a work folder that already has progress.
 - **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the Mac awake and sends push notifications where the tools exist.
-- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3a, 3b and 4b run as consecutive agents of about 60 pages each (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
+- **Long standards** (over about 80 pages) are split by source page range: phases 2, 3a, 3b and 4b run as consecutive agents of about 60 pages each (4b: about 100 `REVIEW` lines each) (`qa/gate.py <phase> --pages A-B` per chunk, the full gate after the last one), and the review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
 - **Review fixes.** Findings in part (a) go back to phase 4a, then 4b, then the reviewer re-checks exactly those places; at most two rounds.
 - **It stops early only** when a phase fails its gate twice, an agent reports `BLOCKED`, part (a) is still not clean after two fix rounds, or a step needs a decision the start questions did not cover. It then says what failed and asks one question.
 - **Final report.** Where the Word file and PDF are, every (b)/(c) item and what was done with it, and the turns and tokens of each agent.

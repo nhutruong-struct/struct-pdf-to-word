@@ -6,6 +6,18 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+### Added
+
+- Lessons from TCVN 9386:2012 (230 pages, Letter size, no printed page numbers): `standard.json` `no_space` (regular expressions for text the build's spacing rules set as written, e.g. "(1)P"); `eqsheet.py --rects FILE.json` for source rectangles of equations with no band, without editing `ex/rects.json`.
+
+### Changed
+
+- Lessons from TCVN 9386:2012: phase 4b chunks are cut by `REVIEW`-line count (about 100), not pages; parallel reviewers keep their scratch files in `qa/part<K>/` and compare a whitespace-preserving token list, since `textdiff.py` ignores spaces; phase 4a compares the spaces the build adds and measures long `SYM` symbols; `reference/lessons.md` lists the tool defects still open with their workarounds.
+
+### Fixed
+
+- Lessons from TCVN 9386:2012: gate 0 gives MANUAL instead of FAIL for a source with no printed page numbers; gate 2 reads chapter-numbered labels such as "(5.1)", "(5.50b)"; `structure.py` reads captions numbered "3.1", "7.5.I" and skips table cells; `tabcmp.py`/`tabwords.py` read "Bảng 3.1 - …"; `merge_figs.py` merges a figure whose sub-figure labels are text lines between its pieces; `build.py` sets "η.2,5" as a product dot and `\min`/`\max` upright, keeps a `SYM` symbol with several `$…$` parts whole up to its tab, and escapes `glue_split` keys.
+
 ## 2.7.0 – 2026-12-08
 
 Lessons from TCVN 10304:2025 (124 pages, plugin 2.6.4, unattended Coordinator).

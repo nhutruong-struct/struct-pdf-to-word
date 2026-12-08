@@ -36,7 +36,7 @@ r0d1e2f	88	deviation	merged cell of Table 9 cannot be built, listed in part (a)
 - Never skip one because it "looks like noise". Real noise is usually text inside figures, or a "Bảng … (kết thúc)" line.
 - A real difference is fixed in `ex/src.txt`, verbatim from the page image, then rebuilt and finalized as in phase 4a; its line disappears or gets a new id, so conclude what the new run prints. Old rows can stay.
 - One real difference usually means a pattern (`../reference/lessons.md`): sweep for the same pattern with `scripts/sweep.py` (dry run, then `--apply --select` the real hits) instead of editing line by line.
-- **A long standard** is done in chunks of about 60 source pages (`Pages: A-B` in the brief): only the `REVIEW` lines on those pages (`reviewsheet.py --pages A-B`), gate `qa/gate.py 4b --pages A-B`. A fix changes ids on other pages too, so the last chunk also runs `qa/gate.py 4b`.
+- **A long standard** is done in chunks cut by the number of `REVIEW` lines, about 100 per chunk, not by pages (TCVN 9386:2012 had 154 lines over 227 pages: 2 chunks), with `Pages: A-B` in the brief: only the `REVIEW` lines on those pages (`reviewsheet.py --pages A-B`), gate `qa/gate.py 4b --pages A-B`. A fix changes ids on other pages too, so the last chunk also runs `qa/gate.py 4b`.
 
 Gate: `venv/bin/python qa/gate.py 4b` fails until every id printed by `textdiff.py` has a well-formed row (a work folder from before 2.6.0 may still have its conclusions in `HANDOFF.md`; those count too). `gate.py 4` runs 4a and 4b together.
 

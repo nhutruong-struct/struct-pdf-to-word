@@ -29,6 +29,7 @@ A long standard (over about 80 pages) is reviewed by 2 or 3 reviewers at the sam
 - run every automatic check on the whole document (they are quick), but report and look at only what lies on pages A to B: `REVIEW` lines whose page is in the range, equations, tables and figures on those pages, and the matching pages of `out.pdf` for the layout;
 - part 1 also does step 1 (totals for the whole document) and the front matter (cover, foreword); the other parts skip them;
 - keep your files apart from the other reviewers': run `export QA_OUT_SUFFIX=part<K>` once before the first command (check outputs then go to `qa/out/<check>.part<K>.txt`, the gate's to `qa/out/gate-5.part<K>.txt`), and give the sheet scripts your own prefix and range: `qa/reviewsheet.py out.pdf --pages A-B --prefix qa/rv<K>_`, `qa/eqsheet.py out.pdf --pages A-B --prefix qa/eq<K>_`;
+- write your own scripts and scratch files only in `qa/part<K>/`: parallel reviewers that share a scratch folder overwrite each other's scripts;
 - check your file with `venv/bin/python qa/gate.py 5 --part K`.
 
 ## Steps
@@ -56,6 +57,7 @@ Work in the work folder. If `out_f.docx` / `out.pdf` do not exist yet, stop and 
    (8 places per image, source left, output right; with parts, use your own `--prefix` so parallel reviewers do not overwrite each other's sheets). For **every** `REVIEW` line, look at its place on the sheet (or a `scripts/zoom.py` crop when the sheet is not enough), then conclude:
    - "real difference": goes into (a);
    - "noise": write the concrete reason.
+   `textdiff.py` ignores spaces, punctuation, single letters and Greek letters, so a space the build added ("(1)P" set "(1) P", "$k$ =1" set "k = 1") or a tab inside a symbol of the symbol list passes it. Also compare a whitespace-preserving token list of each source page in your range with the same page of `out.pdf` (a short script of your own); on TCVN 9386:2012 only this caught the spacing and symbol-list defects.
 4. **Spacing and characters:**
    ```bash
    venv/bin/python qa/spacing.py out_f.docx
