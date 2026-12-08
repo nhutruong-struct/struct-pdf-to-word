@@ -65,6 +65,9 @@ def need(name):
 # equation labels: "(В.1)" with Cyrillic В (TCVN 10304:2025 p105). Only for reading the labels.
 HOMOGLYPHS = str.maketrans("АВСЕНКМОРТХΑΒΕΗΙΚΜΝΟΡΤΧ", "ABCEHKMOPTXABEHIKMNOPTX")
 COLNUM = re.compile(r"\(\d+\)")
+# equation labels: (12), (12a), (5.1), (5.50b), (A.3), (B.3.2); chapter labels such as (5.1) are
+# the usual form in TCVN 9386:2012 (only 60 of 241 labels counted when only (n) and (X.n) did)
+EQLABEL = re.compile(r".*?\(((?:\d+|[A-Z]\.\d+)(?:\.\d+)*[a-z]?)\)")
 
 
 def eqnums(pdf, first, looks=None):
@@ -84,7 +87,7 @@ def eqnums(pdf, first, looks=None):
         for l in lines:
             raw = text(l)
             t = raw.translate(HOMOGLYPHS)
-            m = re.fullmatch(r".*?\(((?:\d+|[A-Z]\.\d+))\)", t)
+            m = EQLABEL.fullmatch(t)
             if not (m and l["bbox"][0] > p.rect.width * 0.75):
                 continue
             x0, y0, x1, y1 = l["bbox"]
@@ -358,11 +361,12 @@ def gate_page_geometry():
     import fitz
     doc = fitz.open(path("src.pdf"))
     off, hy, fy = int(CFG["page_offset"]), float(CFG["header_y"]), float(CFG["footer_y"])
-    offs, num_y0, head_y1 = {}, [], []
+    offs, num_y0, head_y1, lone, n_pages = {}, [], [], [], 0
     for i in range(int(CFG["first_body_page"]) - 1, doc.page_count):
         p = doc[i]
         if p.rect.width > p.rect.height:
             continue  # header_y/footer_y are portrait coordinates; landscape pages are not filtered by them
+        n_pages += 1
         # the running header is the topmost line with the code; the title block of the first body
         # page ("TIÊU CHUẨN QUỐC GIA" + code, under the header or alone) is not part of it
         head = None
@@ -382,10 +386,16 @@ def gate_page_geometry():
         if foot:
             offs[foot[0] - (i + 1)] = offs.get(foot[0] - (i + 1), 0) + 1
             num_y0.append((foot[0] - (i + 1), foot[1]))
-    if not offs:
-        check("page_offset", "MANUAL", "no page numbers found at the page foot: check printed numbers by eye")
+            lone.append(f"p{i + 1} {foot[0]!r}")
+    best = max(offs, key=offs.get) if offs else None
+    # printed page numbers follow the pages: one offset on most pages. A few number-only lines
+    # low on the page with scattered offsets are an exponent or a table cell (TCVN 9386:2012 has
+    # no printed page numbers; 2 of 230 pages had such a line), not page numbers.
+    if best is None or offs[best] < max(3, n_pages // 2):
+        found = f" (number-only lines at the foot, not page numbers: {', '.join(lone[:6])})" if lone else ""
+        check("page_offset", "MANUAL", "no consistent page numbers at the page foot: check printed numbers "
+              "by eye; with none printed, page_offset and footer_y only set the margins" + found)
     else:
-        best = max(offs, key=offs.get)
         check("page_offset", "PASS" if best == off else "FAIL",
               f"standard.json {off}, page numbers say {best} ({offs[best]} of {sum(offs.values())} pages)")
         ys = [y for o, y in num_y0 if o == best]  # only feet that are real page numbers

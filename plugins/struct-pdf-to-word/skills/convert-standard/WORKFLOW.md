@@ -47,7 +47,7 @@ Splitting into sessions:
   - A very long session (hundreds of turns) is expensive: every turn re-reads the whole context, and it tends to lose details to summarization. Section 3 says when to hand over.
 - A short standard (under 40 pages) may combine phases 0+1 in one session and phases 2+3 (3a and 3b) in another.
 - **A long standard (over about 80 pages) is split by page range**, so no session holds 170 pages of equations, tables or `REVIEW` lines at once:
-  - phases 2, 3a, 3b and 4b run as consecutive sessions of about 60 source pages each, one after another (they all edit `ex/src.txt`). Each one runs its gate with `--pages A-B`; the last one also runs the gate without it;
+  - phases 2, 3a, 3b and 4b run as consecutive sessions of about 60 source pages each (phase 4b: about 100 `REVIEW` lines each), one after another (they all edit `ex/src.txt`). Each one runs its gate with `--pages A-B`; the last one also runs the gate without it;
   - phase 5 runs 2 or 3 reviewers **at the same time**, one per page range (they only read), each writing `REVIEW_REPORT.part<k>.md`; `qa/review_merge.py` merges them into `REVIEW_REPORT.md`.
 - **Phase 5 is always its own session.** On TCVN 2737 it was the separate review session that caught errors the building session had missed.
 

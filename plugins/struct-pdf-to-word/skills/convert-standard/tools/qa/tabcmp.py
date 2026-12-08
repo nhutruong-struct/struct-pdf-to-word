@@ -20,7 +20,12 @@ NUM = re.compile(r"\d+(?:,\d+)?")
 def nums(t):
     t = unicodedata.normalize('NFC', t)
     return NUM.findall(t)
-CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+[ab]?)\b")
+CAP = re.compile(r"^\s*Bảng\s+([A-Z]?\.?\d+(?:\.\d+)*[ab]?)\b")   # Bảng 4, 4a, F.2, 3.1
+
+
+def is_dash_caption(s):
+    """A caption line has a dash after the number: "Bảng 3 – Title" or "Bảng 3.1 - Title"."""
+    return '–' in s or ' - ' in s
 # ---- source
 src = fitz.open(S + 'src.pdf')
 import json as _j
@@ -46,7 +51,7 @@ for i, p in enumerate(src):
         for l in b.get('lines', []):
             s = ''.join(sp['text'] for sp in l['spans'])
             m = CAP.match(s)
-            if m and ('–' in s or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
+            if m and (is_dash_caption(s) or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
                 caps.append((l['bbox'][1], m.group(1)))
     for tb in sorted(tabs, key=lambda t: t.bbox[1]):
         prev = [c for c in caps if c[0] < tb.bbox[1]]
@@ -72,7 +77,7 @@ for el in d.element.body.iterchildren():
     if el.tag == W + 'p':
         s = ''.join(t.text or '' for t in el.iter(W + 't'))
         m = CAP.match(s)
-        if m and '–' in s:
+        if m and is_dash_caption(s):
             cur = m.group(1)
     elif el.tag == W + 'tbl':
         txt = ' '.join(t.text or '' for t in el.iter(W + 't', M + 't'))
@@ -102,7 +107,7 @@ if len(sys.argv) > 2:
             for l in b.get('lines', []):
                 s = ''.join(sp['text'] for sp in l['spans'])
                 m = CAP.match(s)
-                if m and ('–' in s or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
+                if m and (is_dash_caption(s) or 'tiếp' in s or 'kết thúc' in s) and len(s) < 200:
                     caps.append((l['bbox'][1], m.group(1)))
         for tb in sorted([t for t in tabs if not is_fig(i + 1, t.bbox)], key=lambda t: t.bbox[1]):
             prev = [c for c in caps if c[0] < tb.bbox[1]]

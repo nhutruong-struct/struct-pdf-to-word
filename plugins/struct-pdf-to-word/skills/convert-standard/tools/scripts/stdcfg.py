@@ -25,6 +25,7 @@ DEFAULTS = {
     "header_y": 50.0,                       # running header ends above this y (pt): text above it is dropped
     "footer_y": 788.0,                      # page number starts below this y (pt): text below it is dropped
     "glue_split": {},                       # extra glued words for this standard: {"giátrị": "giá trị"}
+    "no_space": [],                         # regexes for text the build's spacing rules leave as written: ["\\(\\d+\\)P"]
     "table_fix": {},                        # whole-paragraph fixes for cells tables.json read wrongly
     "merge_figs": {},                       # figures to merge: {"<caption prefix>": null | "<start text>"}, see merge_figs.py
     "landscape_tables": [],                 # tables set on landscape pages: ["Table 6", ["Table 7", "Table 8"]] (a list = consecutive tables sharing one landscape section)

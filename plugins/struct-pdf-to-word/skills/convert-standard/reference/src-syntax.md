@@ -15,7 +15,7 @@ Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md)
 | `CAP Bảng 6 – …` / `CAP Hình F.2 – …` | Table/figure caption. "(tiếp theo)" or "(kết thúc)" joins it onto the previous table |
 | `NOTE …` | Small-print note |
 | `LEGH CHÚ DẪN:` / `LEG 1 – …` | Figure legend |
-| `SYM $F$ Tải trọng` | One line of the list of symbols. The symbol is `$math$`, or plain upright text up to a tab or the first space: `SYM OCR hệ số…` |
+| `SYM $F$ Tải trọng` | One line of the list of symbols. With a tab, everything before it is the symbol, several `$math$` parts included (`SYM $E_{x}$, $E_{y}$<tab>…`); without one, the symbol is the first `$math$`, or plain upright text up to the first space: `SYM OCR hệ số…`. The symbol column is 2 cm: measure a longer symbol in `out.pdf` |
 | `TERM 3.1.1` + `TERMNAME **Name** (english), $X$` | Term |
 | `@EQ key` | Equation, LaTeX taken from `eqs.txt`. Options after the key: `left` or `left=<cm>` (flush left with that indent, default 1.0 cm, for an unnumbered formula the source does not centre), `pt=<size>` (smaller font for a formula wider than the line; the number keeps the body size), e.g. `@EQ p71_1 left`, `@EQ p111_2 pt=10.5` |
 | `@MATH (number) LaTeX` | Display equation typed inline. Options in brackets: `@MATH[left=0.5,pt=10.5] (n) LaTeX` |

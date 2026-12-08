@@ -28,10 +28,11 @@ Gate:
    ```bash
    venv/bin/python qa/eqsheet.py out.pdf
    ```
+   An equation typed from a text line, or one whose band holds more than the equation, has no source crop (a red strip). Write its rectangle, `{"key": [page, x0, y0, x1, y1]}` in PDF points as in `ex/rects.json`, to a file of your own such as `qa/out/eq-rects-p1-55.json`, and add `--rects qa/out/eq-rects-p1-55.json` (repeatable; files of earlier chunks too). Do not patch `eqsheet.py` or edit `ex/rects.json` for this: `tabcmp.py` reads it.
    Open **every** image `qa/eq*.png`, once each. Source on top, output below. Compare subscripts, exponents, fractions, roots, signs and equation numbers.
 3. Check the Greek letter counts:
    ```bash
    venv/bin/python qa/greek.py out.pdf
    ```
    The counts are a pointer, not a proof: they cover the whole document, and Word math subscripts come out of `out.pdf` garbled, so a letter inside an equation can be counted wrong on either side. Look at the context of any difference with `qa/greekctx.py out_f.docx`; Greek letters inside equations are confirmed on the `eqsheet.py` images. The `φ+ϕ` row adds the two: Word's math font draws φ (U+03C6) and ϕ (U+03D5) the other way round from many source fonts, so check the **shape** on the images (lesson in `../reference/lessons.md`).
-4. The number of equation numbers `(n)` in `out.pdf` equals the count recorded in phase 0.
+4. The number of equation numbers in `out.pdf` equals the count recorded in phase 0. `gate.py 2` reads the labels set alone at the right margin, `(12)`, `(12a)`, `(5.1)`, `(5.50b)`, `(A.3)`, in both PDFs and compares them in order. A label the source prints elsewhere on its line, or one Word wraps onto the equation line, shows as missing or extra: check it on the page and list it under `gate_accept` `equation numbers`.

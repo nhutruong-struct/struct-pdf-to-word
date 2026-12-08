@@ -50,6 +50,24 @@ UPRIGHT_WORDS = {"sin", "cos", "tg", "tan", "ln", "lg", "log", "max", "min", "Re
 
 def fix_mathml(xml):
     root = etree.fromstring(xml)
+    # a dot between a symbol and a number is a product dot, not a decimal point (decimals use a
+    # comma): latex2mathml reads "\eta.2,5" as <mi>η</mi><mi>.2</mi>, which Word sets "η. 2,5"
+    for el in list(root.iter("{%s}mi" % MNS, "{%s}mn" % MNS)):
+        m = re.fullmatch(r"\.(\d+)", el.text or "")
+        if m and el.getprevious() is not None:
+            dot = etree.Element("{%s}mtext" % MNS)
+            dot.text = "."
+            el.addprevious(dot)
+            num = etree.Element("{%s}mn" % MNS)
+            num.text = m.group(1)
+            num.tail = el.tail
+            el.getparent().replace(el, num)
+    # \min, \max, \lim come as <mo>min</mo>, which Word sets italic: make them upright names
+    for mo in list(root.iter("{%s}mo" % MNS)):
+        if mo.text and len(mo.text) > 1 and mo.text.isalpha():
+            mi = etree.Element("{%s}mi" % MNS)
+            mi.text, mi.tail = mo.text, mo.tail
+            mo.getparent().replace(mo, mi)
     # decimal comma: <mn>0</mn><mo>,</mo><mn>4</mn> -> <mn>0,4</mn>
     changed = True
     while changed:
@@ -157,7 +175,7 @@ GLUE_SPLIT = {"Khôngđược": "Không được", "Loạimái": "Loại mái", 
               "xéthai": "xét hai", "xétđồng": "xét đồng", "áplực": "áp lực", "Đốivới": "Đối với", "đườngđi": "đường đi",
               "đượcnêu": "được nêu", "địnhbằng": "định bằng", "địnhnhư": "định như", "độngáp": "động áp"}
 GLUE_SPLIT.update(CFG["glue_split"])
-GLUE_RE = re.compile(r"(?<![\wÀ-ỹđ])(" + "|".join(GLUE_SPLIT) + r")(?![\wÀ-ỹđ])")
+GLUE_RE = re.compile(r"(?<![\wÀ-ỹđ])(" + "|".join(map(re.escape, GLUE_SPLIT)) + r")(?![\wÀ-ỹđ])")
 
 
 def space_math(t):
@@ -203,7 +221,32 @@ def fix_text_spacing(t):
     return "$".join(parts)
 
 
+# standard.json "no_space": regular expressions for text the spacing rules below must set exactly as
+# written, e.g. "\\(\\d+\\)P" keeps "(1)P" glued where the source prints it so (TCVN 9386:2012)
+NO_SPACE = [re.compile(x) for x in CFG["no_space"]]
+HOLD = 0x100000      # private-use code points stand in for the held text while the rules run
+
+
 def normalize(t):
+    held = []
+
+    def hold(m):
+        held.append(m.group(0))
+        return chr(HOLD + len(held) - 1)
+
+    if NO_SPACE:   # text outside $math$ only: the rules around math still apply
+        parts = t.split("$")
+        for i in range(0, len(parts), 2):
+            for rx in NO_SPACE:
+                parts[i] = rx.sub(hold, parts[i])
+        t = "$".join(parts)
+    t = spacing_rules(t)
+    for k, x in enumerate(held):
+        t = t.replace(chr(HOLD + k), x)
+    return t
+
+
+def spacing_rules(t):
     t = fix_subs(t)
     t = GLUE_RE.sub(lambda m: GLUE_SPLIT[m.group(1)], t)
     t = re.sub(r"(?<=[A-Za-zÀ-ỹđ])\*\*\(", "** (", t)
@@ -1437,10 +1480,11 @@ def main():
             add_runs(p, line[3:])
             continue
         if line.startswith("SYM "):
-            # symbol \t description; the symbol is $math$, or plain upright text up to a tab or
-            # the first space ("SYM OCR\thệ số...", "SYM RQD chỉ số...")
+            # symbol \t description: with a tab, everything before it is the symbol, which may hold
+            # several $math$ parts ("SYM $E_{x}$, $E_{y}$\t..."); without one, the first $math$, or
+            # plain upright text up to the first space ("SYM RQD chỉ số...")
             body = line[4:]
-            mm = re.match(r"^(\$[^$]*\$)\s*(.*)$", body) or re.match(r"^([^\t]+)\t\s*(.*)$", body) \
+            mm = re.match(r"^([^\t]+)\t\s*(.*)$", body) or re.match(r"^(\$[^$]*\$)\s*(.*)$", body) \
                 or re.match(r"^(\S+)\s+(.*)$", body)
             p = doc.add_paragraph()
             pf = p.paragraph_format

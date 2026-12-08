@@ -29,4 +29,8 @@ Run the full set of checks (`venv/bin/python qa/gate.py 4a` runs them all except
 | Figures | `gate.py 4a` | Every figure image present (phase 3b) |
 | Layout | `scripts/pages.py` or `scripts/side2.py` at low resolution to skim pages, `scripts/zoom.py` for a closer look at one place | All table borders present, equation numbers right-aligned, no cropped figure, no stray blank page |
 
+Spaces the build adds pass every check: `build.py` puts a space after ")", "," and "." before a letter and around a relation sign next to inline math, while `textdiff.py` ignores spaces and `spacing.py` only finds glued words. Compare these places by character geometry: count each pattern glued and spaced in `src.pdf` and in `out.pdf` (for example "(n)X" and "$k$ =1" forms; on TCVN 9386:2012 the build had spaced 664 "(1)P" the source prints glued). Where the source prints a pattern glued, list it under `no_space` in `standard.json` (`../reference/standard-json.md`) and rebuild; do not patch `out.docx`.
+
+After any change to a `SYM` line, and for every symbol wider than about 1.5 cm, measure the gap between the symbol and its description in `out.pdf`: the symbol column is 2 cm, a longer symbol runs into the description (`../reference/lessons.md`, TCVN 9386:2012).
+
 Phase 4a may run `qa/textdiff.py out_f.docx` to fix obvious losses it can see, but the conclusions on `REVIEW` lines belong to phase 4b.
