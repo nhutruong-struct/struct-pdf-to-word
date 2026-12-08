@@ -6,6 +6,10 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.8.0 – 2026-12-08
+
+Phases numbered 0–8, parallel lanes for long standards, and lessons from TCVN 9386:2012 (230 pages, plugin 2.7.0).
+
 ### Added
 
 - Lessons from TCVN 9386:2012 (230 pages, Letter size, no printed page numbers): `standard.json` `no_space` (regular expressions for text the build's spacing rules set as written, e.g. "(1)P"); `eqsheet.py --rects FILE.json` for source rectangles of equations with no band, without editing `ex/rects.json`.
