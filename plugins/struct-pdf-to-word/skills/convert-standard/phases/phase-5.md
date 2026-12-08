@@ -24,4 +24,4 @@ venv/bin/python qa/review_merge.py
 
 merges the parts into `REVIEW_REPORT.md` (rows of (a), (b), (c) renumbered, nothing dropped), and `qa/gate.py 5` checks the merged report. A re-check updates the part file, then the merge runs again.
 
-If part (a) has findings: go back to phase 4a to fix them, then re-review exactly what was fixed.
+If part (a) has findings: go back to phase 4a to fix them, then re-review every page that holds a fix, character by character over the whole page, not only the fixed spot.

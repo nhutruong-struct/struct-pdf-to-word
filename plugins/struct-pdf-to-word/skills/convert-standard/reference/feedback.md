@@ -29,7 +29,7 @@ Then ask the user **one question**: open a pull request with the lessons (recomm
 
 **Pull request** (needs the GitHub CLI `gh`, signed in):
 1. Work in a clone outside the work folder: `gh repo clone nhutruong-struct/struct-pdf-to-word` if the user can push to it, else `gh repo fork nhutruong-struct/struct-pdf-to-word --clone`. Branch from `develop` (`fix/…`, `feature/…` or `docs/…`).
-2. Follow `CONTRIBUTING.md` and `AGENTS.md`: English, the rules that must not change, version bump in the three manifests and a `CHANGELOG.md` entry.
+2. Follow `CONTRIBUTING.md` and `AGENTS.md`: English, the rules that must not change, and a line under `## Unreleased` in `CHANGELOG.md`. The version in the three manifests is bumped by the release pull request, not by this one.
 3. Test a tool change on a **copy** of the work folder (rerun `setup.sh` on the copy to pick up the changed tools, then the gates), never on the finished work folder itself.
 4. Run `python3 tools/validate.py` and `claude plugin validate .`, then open the pull request into `develop`, listing each lesson, where it came from (document number, page) and how it was tested.
 5. In the Claude desktop app this is a task of its own: start it as a new session the user can follow (on the user's own turn, right after their yes), with the sorted list in the brief.

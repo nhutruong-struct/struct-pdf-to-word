@@ -25,7 +25,7 @@ Version 2.6 – 2026-12-07. Distilled from the conversions of **TCVN 2737:2023**
 | Phase | Work | Model | Effort | Output | Gate (must pass before the next phase) |
 |---|---|---|---|---|---|
 | 0 | Prepare the work folder, fill `standard.json` | Sonnet 5.5 | medium | work folder, `standard.json`, `HANDOFF.md` | `setup.sh` finished, Word present, PDF has a text layer |
-| 1 | Extract, clean, fix the structure of `src.txt` | Sonnet 5.5 | high | `ex/src.txt` with the right structure | `structure.py`: `differences 0` for both clause numbers and Table/Figure captions. `spacing.py` and `charset.py` on `out.docx`: nothing left, or each item checked and accepted |
+| 1 | Extract, clean, fix the structure of `src.txt` | Sonnet 5.5 | high | `ex/src.txt` with the right structure | `structure.py`: `differences 0` for both clause numbers and Table/Figure captions. `spacing.py` and `charset.py` on `out.docx`, `wraps.py` on `src.txt`: nothing left, or each item checked and accepted |
 | 2 | Equations: `eqs.txt` and inline symbols | **Opus 5.5** | high | `ex/eqs.txt` | Equation count matches. `eqsheet.py`: every equation matches the source image. `greek.py` matches |
 | 3a | Tables | **Opus 5.5** | high | `@TABLE` / `@GRID` in `src.txt`, `table_fix` | `tabcmp.py` all tables `OK`, `@GRID` tables compared by eye. Empty cells stay empty |
 | 3b | Figures | Sonnet 5.5 | high | `@FIG` in `src.txt`, `merge_figs`, `scale=` | Every figure image present, every figure compared with the source page |

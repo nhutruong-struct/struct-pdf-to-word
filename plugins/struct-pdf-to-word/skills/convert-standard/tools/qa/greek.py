@@ -1,3 +1,14 @@
+"""Greek letters: count per letter in the source text (outside figures) and in out.pdf.
+
+usage: greek.py out.pdf
+Prints `letter source output` per letter.  The counts are a pointer, not a proof: they cover the
+whole document, and Word math subscripts and superscripts come out of out.pdf garbled, so a letter
+inside an equation can be counted wrong on either side.  Greek letters inside equations are
+confirmed on the qa/eqsheet.py images only; look at the text around a difference with
+qa/greekctx.py out_f.docx.  φ (U+03C6) and ϕ (U+03D5) also get a combined row: Word's math font
+draws them the other way round from many source fonts, so the code point the docx needs for the
+shape the page shows may be the other one (reference/lessons.md, TCVN 10304:2025).
+"""
 import os
 import fitz, json, re, sys, collections, unicodedata
 import docx
@@ -38,4 +49,8 @@ for p in d:
         if 'Ͱ' <= ch <= 'Ͽ': oc[ch] += 1
 for ch in sorted(set(scount) | set(oc)):
     print(ch, scount[ch], oc[ch])
+if {'φ', 'ϕ'} & (set(scount) | set(oc)):
+    print('φ+ϕ', scount['φ'] + scount['ϕ'], oc['φ'] + oc['ϕ'],
+          '(check the shape of each on the eqsheet images, not the code point)')
+print('note: whole-document counts; letters inside equations are confirmed on the eqsheet images')
 json.dump({k: dict(v) for k, v in sc.items()}, open(S + 'qa/greek_src.json', 'w'), ensure_ascii=False)

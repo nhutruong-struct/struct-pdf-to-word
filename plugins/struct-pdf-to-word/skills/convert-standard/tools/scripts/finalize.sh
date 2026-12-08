@@ -1,5 +1,7 @@
 #!/bin/zsh
 # usage: finalize.sh in.docx out.docx out.pdf  — Word updates the TOC, saves the docx and exports the PDF.
+# A document without a TOC (the folder-access probe the Coordinator runs at the start) is saved and
+# exported only.
 #
 # Word works on a copy in $WORD_DIR (default: the work folder).  The copy has a name unique to this
 # run, so two runs (two work folders, two sessions) never close each other's document.
@@ -31,7 +33,7 @@ tell application \"Microsoft Word\"
     set n to n + 1
   end repeat
   set d to document \"$N.docx\"
-  update (table of contents 1 of d)
+  if (count of tables of contents of d) > 0 then update (table of contents 1 of d)
   save d
   save as d file name \"$W/$N.pdf\" file format format PDF
   close document \"$N.docx\" saving no

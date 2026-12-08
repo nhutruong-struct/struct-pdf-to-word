@@ -161,7 +161,8 @@ GLUE_RE = re.compile(r"(?<![\wÀ-ỹđ])(" + "|".join(GLUE_SPLIT) + r")(?![\wÀ-
 
 
 def space_math(t):
-    """A space between a math segment and an adjacent word."""
+    """A space between a math segment and an adjacent word (not after a digit: "0,1$g$" stays
+    glued, as src.txt has it)."""
     parts = t.split("$")
     if len(parts) % 2 == 0:
         return t
@@ -171,8 +172,8 @@ def space_math(t):
         attach = re.match(r"\s*(\{\}|[_^'])", m) is not None
         if attach:
             pass
-        elif s and re.search(r"[A-Za-zÀ-ỹđĐ0-9,;:]$", s):
-            s += " "
+        elif s and re.search(r"[A-Za-zÀ-ỹđĐ,;:]$", s):
+            s += " "      # a digit stays glued: "0,1$g$", "25$d$" are products as the page prints them
         elif s and re.search(r"[A-Za-zÀ-ỹđĐ.,;:]\*{1,2}$", s):
             s += " "
         s += "$" + m + "$"
@@ -225,15 +226,32 @@ def normalize(t):
     return t
 
 
+UPRIGHT_CMD = re.compile(r"\\(?:mathrm|text|textrm|operatorname|mathup)\s*\{([^{}]*)\}")
+RELATION = re.compile(r"(?<=\S)[ ]*([=<>≤≥≈≠])[ ]*(?=\S)")
+UP0, UP1 = "\x01", "\x02"      # marks text that \mathrm{...} or \text{...} sets upright
+
+
 def tokenize_math(s):
-    """Simple math -> list of (text, italic, vert). vert in {None,'sub','sup'}"""
+    """Simple math -> list of (text, italic, vert). vert in {None,'sub','sup'}.
+    \\mathrm{..} and \\text{..} are upright; on the baseline a relation sign gets one space on each
+    side, as Word's equation editor sets it ("$a=b$" -> "a = b")."""
     out = []
+    s = UPRIGHT_CMD.sub(lambda m: UP0 + m.group(1) + UP1, s)
+    upright = False
 
     def emit(text, vert):
+        nonlocal upright
+        if vert is None:
+            text = RELATION.sub(r" \1 ", text)
         # split into words / chars; latin+greek letters italic, digits & punctuation upright
         for m in re.finditer(r"[A-Za-z]+|[α-ωΑ-Ωϕϑℓ]|.", text):
             w = m.group(0)
-            if re.fullmatch(r"[A-Za-z]+", w):
+            if w in (UP0, UP1):
+                upright = w == UP0
+                continue
+            if upright:
+                ital = False
+            elif re.fullmatch(r"[A-Za-z]+", w):
                 ital = w not in UPRIGHT_WORDS
             else:
                 ital = bool(re.fullmatch(r"[α-ωϕϑℓ]", w))
@@ -534,9 +552,12 @@ def build_cover(doc):
         para(CFG["cover_national_standard_en"], size=9, italic=True, align=WD_ALIGN_PARAGRAPH.RIGHT, before=4, color="595959")
     para(before=150)
     para(CFG["code"], size=26, bold=True, after=8, color="1F3A68")
+    under_code = CFG["cover_subtitle_place"] == "code"
+    if CFG["cover_subtitle"] and under_code:   # e.g. "Xuất bản lần 2" printed under the code
+        para(CFG["cover_subtitle"], size=13, after=8, color="1F3A68")
     para(after=40)
     para(CFG["cover_title"], size=24, bold=True, after=6)
-    if CFG["cover_subtitle"]:
+    if CFG["cover_subtitle"] and not under_code:
         para(CFG["cover_subtitle"], size=16, bold=True, after=14)
     if CFG["cover_title_en"]:
         para(CFG["cover_title_en"], size=13, italic=True, after=0, color="404040")
@@ -725,6 +746,22 @@ def vmerge_rows(tbl):
     return keep
 
 
+def free_notes_row(tbl):
+    """A last row that is one full-width cell (the table notes) may split across pages, so that a
+    long notes cell does not push the whole table end onto the next page."""
+    trs = tbl._tbl.findall(qn("w:tr"))
+    if len(trs) < 2:
+        return
+    tcs = trs[-1].findall(qn("w:tc"))
+    span = tcs[0].find(qn("w:tcPr")) if len(tcs) == 1 else None
+    span = span.find(qn("w:gridSpan")) if span is not None else None
+    ncols = len(tbl._tbl.tblGrid.findall(qn("w:gridCol")))
+    if ncols > 1 and span is not None and int(span.get(qn("w:val"))) == ncols:
+        trPr = trs[-1].find(qn("w:trPr"))
+        for cs in (trPr.findall(qn("w:cantSplit")) if trPr is not None else []):
+            trPr.remove(cs)
+
+
 def keep_rows_together(tbl, nrows, hdr):
     """keepNext on every paragraph (vMerge continuations included) of the rows that must stay
     with the next one: short tables whole; long ones header + 2 rows, the last 3 rows, and the
@@ -891,6 +928,7 @@ def build_table(doc, t):
                 hidden.add((c["r1"], col))
     apply_borders(tbl, hidden)
     keep_rows_together(tbl, nrows, hdr)
+    free_notes_row(tbl)
     # paragraph after the table for spacing
     sp = doc.add_paragraph()
     sp.paragraph_format.space_after = Pt(0)
@@ -1012,6 +1050,7 @@ def build_grid(doc, widths, rows, hdr):
             set_cell_border(cell, top=True, bottom=True, left=True, right=True)
     apply_borders(tbl)
     keep_rows_together(tbl, nr, hdr)
+    free_notes_row(tbl)
     sp = doc.add_paragraph()
     sp.paragraph_format.space_after = Pt(0)
     sp.paragraph_format.line_spacing = Pt(6)
@@ -1273,14 +1312,17 @@ def main():
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(12)
     tp = doc.add_paragraph()
-    add_field(tp, 'TOC \\o "1-2" \\h \\z \\u', "Nhấn chuột phải → Update Field để cập nhật mục lục.")
+    levels = int(CFG["toc_levels"])
+    add_field(tp, f'TOC \\o "1-{levels}" \\h \\z \\u', "Nhấn chuột phải → Update Field để cập nhật mục lục.")
     pb = doc.add_paragraph(); pb.add_run().add_break(WD_BREAK.PAGE)
     p = doc.add_paragraph()
     r = p.add_run("Lời nói đầu"); r.bold = True; r.font.size = Pt(14)
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(12)
+    if CFG["foreword_in_toc"]:   # outline level 1: the TOC field (\u) lists it, the look stays
+        ol = OxmlElement("w:outlineLvl"); ol.set(qn("w:val"), "0"); p._p.get_or_add_pPr().append(ol)
     for t in CFG["foreword"]:
-        doc.add_paragraph(t)
+        add_runs(doc.add_paragraph(), t)   # **bold**, *italic*, \* and $math$ as in src.txt
     pb = doc.add_paragraph(); pb.add_run().add_break(WD_BREAK.PAGE)
 
     i = 0
@@ -1296,7 +1338,7 @@ def main():
         i += 1
         sv = str(val)
         last_was_fig = fig_state          # a figure precedes this item (through notes/legends)
-        fig_state = kind == "LINE" and (sv.startswith("@FIG ") or (fig_state and sv.startswith(("NOTE ", "LEG ", "LEGH "))))
+        fig_state = kind == "LINE" and (sv.startswith("@FIG ") or (fig_state and sv.startswith(("NOTE ", "LEG ", "LEGH ", "@C "))))
         if kind == "TABLE":
             build_table(doc, tables[val] if isinstance(val, str) else val)
             continue
@@ -1372,7 +1414,7 @@ def main():
             p.add_run().add_picture(f"{EX}/{parts[1]}", width=Pt(float(parts[2]) if len(parts) > 2 else TEXT_W_PT))
             continue
         nxt_line = str(items[i][1]) if i < len(items) else ""
-        before_caption = nxt_line.startswith(("CAP ", "NOTE ", "LEG ", "LEGH ")) or (i < len(items) and items[i][0] == "CAP")
+        before_caption = nxt_line.startswith(("CAP ", "NOTE ", "LEG ", "LEGH ", "@C ")) or (i < len(items) and items[i][0] == "CAP")
         if line.startswith("NOTE "):
             p = doc.add_paragraph(style=doc.styles["Note"])
             add_runs(p, line[5:], size=NOTE_PT)
@@ -1389,12 +1431,16 @@ def main():
         if line.startswith("@C "):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            if before_caption and last_was_fig:   # a sub-caption under a figure stays with its caption
+                keep_next(p)
             add_runs(p, line[3:])
             continue
         if line.startswith("SYM "):
-            # symbol \t description
+            # symbol \t description; the symbol is $math$, or plain upright text up to a tab or
+            # the first space ("SYM OCR\thệ số...", "SYM RQD chỉ số...")
             body = line[4:]
-            mm = re.match(r"^(\$[^$]*\$)\s*(.*)$", body)
+            mm = re.match(r"^(\$[^$]*\$)\s*(.*)$", body) or re.match(r"^([^\t]+)\t\s*(.*)$", body) \
+                or re.match(r"^(\S+)\s+(.*)$", body)
             p = doc.add_paragraph()
             pf = p.paragraph_format
             pf.left_indent = Cm(2.0); pf.first_line_indent = Cm(-2.0); pf.space_after = Pt(2)
@@ -1410,12 +1456,16 @@ def main():
             pf.left_indent = Cm(1.0 * len(m.group(1))); pf.space_after = Pt(3)
             add_runs(p, m.group(2))
             continue
-        if line.startswith("@T "):
+        if line.startswith(("@T ", "@T[")):
+            # "@T[3,8] a\tb\tc": tab stops in cm for this line (default standard.json "t_tab_stops")
+            mm = re.match(r"@T(?:\[([\d.,\s]*)\])?\s(.*)$", line)
+            stops = [float(x) for x in mm.group(1).split(",") if x.strip()] if mm.group(1) else CFG["t_tab_stops"]
             p = doc.add_paragraph()
             pf = p.paragraph_format
             pf.left_indent = Cm(1.0); pf.space_after = Pt(2)
-            pf.tab_stops.add_tab_stop(Cm(2.0)); pf.tab_stops.add_tab_stop(Cm(7.0))
-            parts = line[3:].split("\\t")
+            for x in stops:
+                pf.tab_stops.add_tab_stop(Cm(float(x)))
+            parts = mm.group(2).split("\\t")
             for k, part in enumerate(parts):
                 if k:
                     p.add_run("\t")

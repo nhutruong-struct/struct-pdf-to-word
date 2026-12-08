@@ -27,7 +27,7 @@ LOG = []          # every line, for qa/out/gate-<phase>.txt
 SHOW = 6          # detail lines shown per CHECK without --all
 VERBOSE = "--all" in sys.argv
 OUTFILE = {"structure": None, "spacing": "spacing", "charset": "charset", "table numbers": "tabcmp",
-           "textdiff REVIEW lines": "textdiff"}
+           "textdiff REVIEW lines": "textdiff", "unjoined lines": "wraps"}
 
 
 def check(name, status, detail=""):
@@ -61,26 +61,43 @@ def need(name):
     return True
 
 
-def eqnums(pdf, first):
-    """[(equation number, page)] of the numbers printed at the right edge of the text."""
+# Cyrillic and Greek capitals that look like Latin ones, as source PDFs sometimes type them in
+# equation labels: "(В.1)" with Cyrillic В (TCVN 10304:2025 p105). Only for reading the labels.
+HOMOGLYPHS = str.maketrans("АВСЕНКМОРТХΑΒΕΗΙΚΜΝΟΡΤΧ", "ABCEHKMOPTXABEHIKMNOPTX")
+COLNUM = re.compile(r"\(\d+\)")
+
+
+def eqnums(pdf, first, looks=None):
+    """[(equation number, page)] of the numbers printed at the right edge of the text.
+    Labels typed with look-alike letters are read as Latin; when `looks` is a list, it gets
+    (label as printed, page) for each of them."""
     import fitz
     out = []
     for i, p in enumerate(fitz.open(pdf)):
         if i + 1 < first:
             continue
         tabs = None  # table areas, found only on pages with a candidate
-        for b in p.get_text("dict")["blocks"]:
-            for l in b.get("lines", []):
-                t = "".join(s["text"] for s in l["spans"]).replace(" ", "").strip()
-                m = re.fullmatch(r".*?\(((?:\d+|[A-Z]\.\d+))\)", t)
-                if not (m and l["bbox"][0] > p.rect.width * 0.75):
-                    continue
-                if tabs is None:
-                    tabs = [fitz.Rect(tb.bbox) for tb in p.find_tables().tables]
-                # a "(400)" inside a table cell is cell content, not an equation number
-                if any(r.contains(fitz.Rect(l["bbox"])) for r in tabs):
-                    continue
-                out.append((m.group(1), i + 1))
+        lines = [l for b in p.get_text("dict")["blocks"] for l in b.get("lines", [])]
+        text = lambda l: "".join(s["text"] for s in l["spans"]).replace(" ", "").strip()
+        # column-number rows of tables: "(1) (2) ... (10)", each number on its own line
+        colnums = [l["bbox"] for l in lines if COLNUM.fullmatch(text(l))]
+        for l in lines:
+            raw = text(l)
+            t = raw.translate(HOMOGLYPHS)
+            m = re.fullmatch(r".*?\(((?:\d+|[A-Z]\.\d+))\)", t)
+            if not (m and l["bbox"][0] > p.rect.width * 0.75):
+                continue
+            x0, y0, x1, y1 = l["bbox"]
+            if COLNUM.fullmatch(t) and any(b[0] < x0 and b[1] < y1 and b[3] > y0 for b in colnums):
+                continue   # another "(n)" to its left on the same row: a table column number
+            if tabs is None:
+                tabs = [fitz.Rect(tb.bbox) for tb in p.find_tables().tables]
+            # a "(400)" inside a table cell is cell content, not an equation number
+            if any(r.contains(fitz.Rect(l["bbox"])) for r in tabs):
+                continue
+            if t != raw and looks is not None:
+                looks.append((raw[raw.rindex("("):], i + 1))
+            out.append((m.group(1), i + 1))
     return out
 
 
@@ -130,8 +147,14 @@ def gate_structure(docx):
 def gate_equations(manual=True):
     if not (need("out.pdf") and need("ex/eqs.txt") and need("ex/src.txt")):
         return
-    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"])) if in_pages(p)]
+    looks = []
+    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"]), looks) if in_pages(p)]
     b = [n for n, _ in eqnums(path("out.pdf"), 1)]
+    accept = CFG.get("gate_accept", {}).get("equation numbers", {})
+    for n in sorted(set(a + b) & set(accept)):
+        check(f"equation number {n}", "ACCEPTED", accept[n])
+    a = [n for n in a if n not in accept]
+    b = [n for n in b if n not in accept]
     if PAGES is None:
         ok = a == b
         detail = f"source {len(a)}, docx {len(b)}"
@@ -143,6 +166,11 @@ def gate_equations(manual=True):
         if PAGES is None:
             detail += f", extra {[x for x in b if x not in a]}"
     check("equation numbers", "PASS" if ok else "FAIL", detail)
+    looks = [(t, p) for t, p in looks if in_pages(p)]
+    if looks:
+        check("equation labels with look-alike letters", "MANUAL",
+              "the source types these labels with Cyrillic or Greek letters, read as Latin; the docx "
+              "label is a normalization for part (b): " + ", ".join(f"{t} p{p}" for t, p in looks))
     keys = {l.split("|")[0].strip() for l in open(path("ex/eqs.txt"), encoding="utf-8") if l.strip()}
     used = re.findall(r"^@EQ (\S+)", open(path("ex/src.txt"), encoding="utf-8").read(), re.M)
     used = [k for k in used if key_page(k) is None or in_pages(key_page(k))]
@@ -173,7 +201,14 @@ def gate_tables(manual=True):
         return
     if grid:
         check("hand-typed tables (@GRID)", "MANUAL", "compare cell by cell: " + ", ".join(grid))
-    check("empty cells and dashes", "MANUAL", "empty cells of the source stay empty in every table" + where())
+    warns = [l for l in out.splitlines() if l.startswith("WARN")]
+    if PAGES is not None:
+        warns = [l for l in warns if in_pages(int(re.search(r" p(\d+):", l).group(1)))]
+    if warns:
+        check("tables inside figure rects", "MANUAL", "not read by tabcmp.py:\n" + "\n".join(warns))
+    check("tables by eye", "MANUAL", "tabcmp.py compares numbers only: in out.pdf every table keeps its values "
+          "in line with their rows, fraction bars, bars over symbols and separate notes; empty cells of the "
+          "source stay empty" + where())
 
 
 TOKEN = r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
@@ -234,6 +269,30 @@ def gate_charset(docx):
             bad.append(l)
     check("charset", "PASS" if not bad else "FAIL",
           f"suspects: {len(bad)}" + ("\n" + "\n".join(bad) if bad else ""))
+
+
+def gate_wraps():
+    """Wrapped lines left unjoined in ex/src.txt (qa/wraps.py): textdiff.py cannot see them."""
+    if not need("ex/src.txt"):
+        return
+    rc, out = run("qa/wraps.py", "ex/src.txt")
+    m = re.search(r"unjoined: (\d+)", out)
+    if not m:
+        check("unjoined lines", "FAIL", out.strip()[-300:])
+        return
+    accept = CFG.get("gate_accept", {}).get("wraps", {})
+    bad = []
+    for l in out.splitlines():
+        t = re.match(TOKEN + r"\s+L\d+", l)
+        if not t:
+            continue
+        tok = ast.literal_eval(t.group(1))
+        if tok in accept:
+            check(f"unjoined line {tok!r}", "ACCEPTED", accept[tok])
+        else:
+            bad.append(l)
+    check("unjoined lines", "PASS" if not bad else "FAIL",
+          f"unjoined: {len(bad)}" + ("\n" + "\n".join(bad) if bad else ""))
 
 
 CONCLUSIONS = "qa/review_conclusions.tsv"
@@ -304,6 +363,9 @@ def gate_page_geometry():
         p = doc[i]
         if p.rect.width > p.rect.height:
             continue  # header_y/footer_y are portrait coordinates; landscape pages are not filtered by them
+        # the running header is the topmost line with the code; the title block of the first body
+        # page ("TIÊU CHUẨN QUỐC GIA" + code, under the header or alone) is not part of it
+        head = None
         foot = None  # the page number is the lowest number-only line at the page foot
         for b in p.get_text("dict")["blocks"]:
             for l in b.get("lines", []):
@@ -313,7 +375,10 @@ def gate_page_geometry():
                     if foot is None or y0 > foot[1]:
                         foot = (int(t), y0)
                 elif CFG["code"] in t and y1 < p.rect.height * 0.12:
-                    head_y1.append(y1)
+                    if head is None or y0 < head[0]:
+                        head = (y0, y1)
+        if head and i + 1 > int(CFG["first_body_page"]):
+            head_y1.append(head[1])
         if foot:
             offs[foot[0] - (i + 1)] = offs.get(foot[0] - (i + 1), 0) + 1
             num_y0.append((foot[0] - (i + 1), foot[1]))
@@ -365,6 +430,10 @@ if phase == "0":
                     if not CFG.get(k) or "xxxx" in str(CFG.get(k)) or "yyyy" in str(CFG.get(k))]
     check("standard.json filled", "PASS" if not placeholders else "FAIL", ", ".join(placeholders))
     check("foreword", "PASS" if CFG["foreword"] else "MANUAL", f"{len(CFG['foreword'])} paragraphs (copied verbatim?)")
+    # foreword paragraphs take src.txt markup: a lone "*" would set the rest of the paragraph italic
+    odd = [n + 1 for n, t in enumerate(CFG["foreword"]) if re.sub(r"\\\*|\*\*", "", t).count("*") % 2]
+    if odd:
+        check("foreword asterisks", "FAIL", f"paragraphs {odd}: a literal * is written \\* (markup as in src.txt)")
     try:
         import fitz, docx, latex2mathml, lxml  # noqa: F401
         check("python packages", "PASS")
@@ -376,6 +445,7 @@ if phase == "0":
         gate_page_geometry()
 elif phase == "1":
     gate_structure("out.docx")
+    gate_wraps()
     if os.path.exists(path("out.docx")):   # lost spaces and look-alike letters, before phases 2-4 build on them
         gate_spacing("out.docx")
         gate_charset("out.docx")
@@ -393,6 +463,7 @@ elif phase in ("4", "4a", "4b"):
         gate_structure("out_f.docx"); gate_equations(); gate_tables(); gate_figures(manual=False)
         if need("out_f.docx"):
             gate_spacing("out_f.docx"); gate_charset("out_f.docx")
+        gate_wraps()
         check("layout", "MANUAL", "side-by-side pages: borders, equation numbers, figures, blank pages")
     if phase != "4a":
         gate_review_lines()

@@ -9,10 +9,14 @@ DEFAULTS = {
     "header_title": "",                     # right side of the header, e.g. "Tải trọng và tác động"
     "cover_title": "",                      # big title on the cover (upper case)
     "cover_subtitle": "",                   # optional second line, e.g. "TIÊU CHUẨN THIẾT KẾ"
+    "cover_subtitle_place": "title",        # "title": under the title (bold); "code": under the code, e.g. "Xuất bản lần 2"
     "cover_title_en": "",                   # English title, italic
     "cover_place_year": "",                 # e.g. "HÀ NỘI – 2023"
     "cover_national_standard_en": "",       # optional small line under the band, e.g. "NATIONAL STANDARD"
-    "foreword": [],                         # "Lời nói đầu" paragraphs, copied verbatim from the source
+    "foreword": [],                         # "Lời nói đầu" paragraphs, copied verbatim; **bold**, *italic*, \* as in src.txt
+    "foreword_in_toc": False,               # list "Lời nói đầu" in the TOC (when the source TOC lists it)
+    "toc_levels": 2,                        # heading levels in the TOC: 2 = "#" and "##", 3 adds "###"
+    "t_tab_stops": [2.0, 7.0],              # tab stops (cm) of "@T" lines; "@T[3,8] ..." sets them per line
     "doc_title": "",                        # Word document property; default "<code> – <header_title>"
     "skip_pages": [],                       # source pages left out of the draft (cover back, TOC, foreword...)
     "first_body_page": 1,                   # first source page the QA scripts compare
