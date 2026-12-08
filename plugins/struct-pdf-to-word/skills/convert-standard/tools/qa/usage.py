@@ -9,7 +9,10 @@ cache-read part, output tokens, images returned by tools, duration in minutes) a
 Options:
   --since    skip transcripts whose last entry is older than the date (UTC; a date alone is 00:00)
   --tools    after the table, print the top 5 tools by characters of output and the images per tool
-  --handoff  replace the body of the "## Usage" section of HANDOFF.md (or PATH) with the table
+  --handoff  replace the body of the "## Usage" section of HANDOFF.md (or PATH, a .md file) with the
+             table; a folder or .jsonl file right after --handoff is read as a transcript, not as PATH
+With no FOLDER_OR_FILE and no project folder for the work folder (a Coordinator started from the
+desktop app or from another folder), the sessions whose transcript names the work folder are read.
 Read-only except for --handoff.  Never prints message contents beyond the 50-character label.
 """
 import argparse, datetime, glob, json, os, re, sys
@@ -29,17 +32,47 @@ def mangle(path):
     return re.sub(r"[^A-Za-z0-9]", "-", path)
 
 
-def default_folder():
-    """The Claude Code project folder of the work folder, or exit with a clear message."""
+def mentions(path, needles, size=1 << 20):
+    """True if the file contains one of the byte strings (read in chunks, stops at the first hit)."""
+    keep = max(len(n) for n in needles)
+    tail = b""
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(size)
+            if not chunk:
+                return False
+            block = tail + chunk
+            if any(n in block for n in needles):
+                return True
+            tail = block[-keep:]
+
+
+def default_targets():
+    """The Claude Code project folder of the work folder; failing that, the sessions of any project
+    folder whose transcript names the work folder (a Coordinator run from the desktop app or from
+    another folder), each with its subagents folder.  Exits with a clear message if none is found."""
     root = os.path.join(os.path.expanduser("~"), ".claude", "projects")
     mangled = mangle(S)
     path = os.path.join(root, mangled)
     if os.path.isdir(path):
-        return path
+        return [path]
     for entry in sorted(glob.glob(os.path.join(root, mangled[:200] + "*"))):
         if os.path.isdir(entry):
-            return entry
-    sys.exit(f"no transcript folder: {path}; pass the folder explicitly")
+            return [entry]
+    needles = {S.encode("utf-8"), json.dumps(S)[1:-1].encode("ascii")}
+    targets = []
+    for session in sorted(glob.glob(os.path.join(root, "*", "*.jsonl"))):
+        if mentions(session, needles):
+            targets.append(session)
+            sub = os.path.join(session[:-6], "subagents")
+            if os.path.isdir(sub):
+                targets.append(sub)
+    if targets:
+        print(f"no project folder for the work folder; {sum(t.endswith('.jsonl') for t in targets)} "
+              f"sessions elsewhere name it", file=sys.stderr)
+        return targets
+    sys.exit(f"no transcript folder: {path}, and no transcript names the work folder; "
+             "pass the folder explicitly")
 
 
 def resolve(path):
@@ -84,11 +117,11 @@ def clean_text(text):
 def find_transcripts(args):
     """[(path, is_agent, parent_session_stem)] for the folders and files given.
 
-    With no argument, the Claude Code project folder of the work folder is used.  In a folder every
+    With no argument, the Claude Code project folder of the work folder is used (default_targets).  In a folder every
     *.jsonl directly in it is a main session and every <id>/subagents/*.jsonl an agent of <id>; a
     folder that is itself a subagents folder holds agents only.
     """
-    targets = list(args) if args else [default_folder()]
+    targets = list(args) if args else default_targets()
     found = []
     seen = set()
 
@@ -385,6 +418,10 @@ def parse_args(argv=None):
     args.paths = [resolve(path) for path in args.paths]
     if args.handoff is not None:
         args.handoff = resolve(args.handoff)
+        # "--handoff FOLDER": the optional PATH swallowed a transcript folder or .jsonl file
+        if os.path.isdir(args.handoff) or args.handoff.endswith(".jsonl"):
+            args.paths.append(args.handoff)
+            args.handoff = resolve("HANDOFF.md")
     return args
 
 

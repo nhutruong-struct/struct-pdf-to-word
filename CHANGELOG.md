@@ -6,6 +6,32 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+Lessons from TCVN 10304:2025 (124 pages, plugin 2.6.4, unattended Coordinator).
+
+### Added
+
+- New `qa/wraps.py`, run by gates 1 and 4a: wrapped lines left unjoined in `ex/src.txt` (a line ending without closing punctuation, then one starting lowercase, with a digit or `$`, also across `NOTE `/`> `), which `textdiff.py` cannot see; `gate_accept` `wraps`.
+- `standard.json`: `toc_levels` (TOC depth, default 2), `foreword_in_toc`, `cover_subtitle_place` (`"code"` puts an edition line under the document number), `t_tab_stops`; `foreword` takes the `src.txt` inline markup (gate 0 fails on a lone `*`).
+- `standard.json` `header_rule`: `false` leaves out the line under the running header (default `true`, unchanged output).
+- `src.txt`: `@T[3.5,9] …` sets the tab stops of one line; `SYM` takes a plain upright symbol (`SYM OCR …`).
+- `gate.py`: `gate_accept` `equation numbers`; a MANUAL line lists equation labels typed with look-alike letters (a part (b) normalization); MANUAL "tables by eye" and "tables inside figure rects".
+
+### Changed
+
+- The Coordinator finalizes an empty document in the work folder at the start, so Word's folder-access dialog is answered while the user is present (`finalize.sh` skips the TOC update when there is none); with the "fix obvious typos" decision, phases 4a and 4b fix typos when they meet them, and a fix round plans its 4b rerun.
+- The Coordinator names its session after the PDF stem without a bracketed suffix ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025") where a session-title tool exists (desktop app), instead of keeping the skill command and long path as the title.
+- After a fix round the reviewer re-checks every page that holds a fix, character by character, not only the fixed spot.
+- `greek.py` says its counts are a pointer (equations are confirmed on the `eqsheet.py` images) and adds a `φ+ϕ` row; `tabcmp.py` says it compares numbers only.
+- `reference/lessons.md`: "Lessons from TCVN 10304:2025"; `feedback.md` no longer asks a lessons pull request to bump the version.
+
+### Fixed
+
+- `gate.py` phase 0: the title block of the first body page is no longer taken for the running header (false `header_y` FAIL, TCVN 10304:2025 p7: 97.2 → 47.0).
+- `gate.py` equation numbers: labels typed with Cyrillic or Greek look-alikes ("(В.1)") are read as Latin (TCVN 10304:2025: source 96 → 99, equal to the docx), and a table column-number row ("(1) … (10)") is no longer counted as equations (10 false numbers on p33–42 before the tables are built).
+- `tabcmp.py` prints a `WARN` line for a table area inside a figure rect of `ex/rects.json` instead of skipping it silently (6 on TCVN 10304:2025 p33–39).
+- `build.py`: a `@C` sub-caption under a figure keeps with the legend and caption below it (Hình 3, 7 of TCVN 10304:2025 could lose their caption to the next page); a last full-width row of a table (the notes) may split across pages; a digit right before inline math is no longer forced apart from it ("0,1$g$" → "0,1g", 32 paragraphs of TCVN 10304:2025 now match the page); simple inline math sets `\mathrm{…}`/`\text{…}` upright instead of printing "mathrm", and puts a space on each side of a relation sign as Word's equation editor does.
+- `usage.py`: without a project folder for the work folder, it reads the sessions whose transcript names the work folder; a folder after `--handoff` is read as a transcript folder, not as the HANDOFF path.
+
 ## 2.6.4 – 2026-12-08
 
 Plugin listing: icon, display name, overview and key use cases.

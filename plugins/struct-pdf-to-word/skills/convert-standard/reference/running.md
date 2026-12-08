@@ -49,7 +49,7 @@ Recommended (Claude Code, desktop app or CLI): open **one Coordinator session** 
 ```
 
 The Coordinator:
-1. Runs `setup.sh`, then asks **every decision once, at the start**: the library folder (and whether to back up and replace files already there), whether to keep the normalizations of part (b), and whether to keep suspected source errors of part (c) verbatim or fix obvious typos. The answers go in `HANDOFF.md` under `## Run decisions`.
+1. Names its session after the PDF where the app offers a session-title tool ("TCVN 10304-2025 (ban goc).pdf" → "TCVN 10304-2025"; in the CLI, rename it with `/rename`), runs `setup.sh`, then asks **every decision once, at the start**: the library folder (and whether to back up and replace files already there), whether to keep the normalizations of part (b), and whether to keep suspected source errors of part (c) verbatim or fix obvious typos. The answers go in `HANDOFF.md` under `## Run decisions`.
 2. Runs each phase as one of the plugin's **background agents**, with the model and effort from the table in `WORKFLOW.md` section 1, and starts the next phase itself as soon as the gate passes. Long standards run phases 2, 3a, 3b and 4b in page-range chunks and phase 5 as parallel parts. Nobody has to click anything between phases.
    - Not `start_session`: the desktop app does not let a session start sessions on its own turns, only show cards for the user to click.
 3. After each agent, **runs the gate itself** (`qa/gate.py <phase>`) and does not trust the agent's report.
@@ -68,7 +68,7 @@ Token use of a run (or of any Claude Code folder) can be measured at any time:
 venv/bin/python qa/usage.py [--since 2026-12-07] [--tools]
 ```
 
-It reads the transcripts Claude Code keeps for the work folder (`~/.claude/projects/<work folder path with every other character as "-">`, the Coordinator's agents under `<session>/subagents/`) and prints one row per session or agent: model, turns, context at the start and at the peak, input (cache reads), output, images; `--handoff` writes the table into `HANDOFF.md` → `## Usage`.
+It reads the transcripts Claude Code keeps for the work folder (`~/.claude/projects/<work folder path with every other character as "-">`, the Coordinator's agents under `<session>/subagents/`); when there is no such folder (a Coordinator started from the desktop app or another folder), it reads the sessions whose transcript names the work folder. Folders or `.jsonl` files given on the command line are read instead. It prints one row per session or agent: model, turns, context at the start and at the peak, input (cache reads), output, images; `--handoff` writes the table into `HANDOFF.md` → `## Usage`.
 
 For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the Mac awake. Word may ask once for access to a folder it has not saved into before.
 

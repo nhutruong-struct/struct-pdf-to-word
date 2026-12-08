@@ -41,4 +41,6 @@ The list of clause numbers and Table/Figure captions must match the source exact
   - A look-alike letter is a normalization: record it in part (b), then replace it everywhere (`src.txt`, `tables.json`, `table_fix`) with a sweep (`venv/bin/python scripts/sweep.py 'В(\d)' 'B\1'`, dry run first, then `--apply`) and rerun until nothing is left. On TCVN 5574, 228 Cyrillic "В" stayed in the tables from phase 1 until the review.
   - Anything that is right as it is (notation typed as text, a real Cyrillic abbreviation) goes under `gate_accept` `charset` with its reason, after looking at the page.
 
+- `qa/wraps.py` (on `ex/src.txt`): wrapped lines left unjoined, a line ending without closing punctuation followed by one that starts with a lowercase letter, a digit or `$` (also across a `NOTE ` or `> ` prefix). Join them; `textdiff.py` ignores paragraph breaks and type style, so nothing later finds them (TCVN 10304:2025: 3 content deviations and 5 layout rows of the review). A pair that is right as it is goes under `gate_accept` `wraps`.
+
 `charset.py` also reads text files (`venv/bin/python qa/charset.py ex/src.txt`, or `ex/draft.md` with its page markers), which is quicker while editing. The checks print the count and the first lines; the full list is in `qa/out/spacing.txt` and `qa/out/charset.txt`.
