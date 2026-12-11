@@ -494,8 +494,9 @@ if phase == "0":
         check("python packages", "PASS")
     except ImportError as e:
         check("python packages", "FAIL", str(e))
-    xsl = "/Applications/Microsoft Word.app/Contents/Resources/mathml2omml.xsl"
-    check("Microsoft Word", "PASS" if os.path.exists(xsl) else "FAIL", "" if os.path.exists(xsl) else xsl)
+    import wordpath  # noqa: E402
+    word_missing = wordpath.missing()
+    check("Microsoft Word", "FAIL" if word_missing else "PASS", word_missing)
     if os.path.exists(path("src.pdf")):
         gate_page_geometry()
 elif phase == "1":
