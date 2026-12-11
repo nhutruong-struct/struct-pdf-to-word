@@ -1,5 +1,7 @@
 """Wrapped lines left unjoined in ex/src.txt: a line that ends without closing punctuation,
-followed by a line that starts with a lowercase letter, a digit or `$`.
+followed by a line that starts with a lowercase letter, a digit or `$`, or with a reference to a
+table, figure or appendix ("Bảng F.1 thì …", "Hình 3 …", "Phụ lục B …": a sentence that wrapped
+before the reference; a caption is a `CAP` line and never counts).
 
 usage: wraps.py [ex/src.txt] [--all]   (path relative to the work folder or absolute)
 A source paragraph that wraps onto the next PDF line must be one src.txt line.  Left as two lines,
@@ -25,6 +27,7 @@ DIRECTIVE = ("@", "CAP ", "#", "TERM", "SYM ", "LEG", "%%")
 PREFIX = re.compile(r"^(NOTE |>{1,3} )")
 CLAUSE = re.compile(r"^\*\*\d+(\.\d+)*\*\*")
 CLOSING = ".:;!?"
+REF = re.compile(r"(Bảng|Hình|Phụ lục)\s+[A-Z]?\.?\d")   # Vietnamese keywords: data, never translate
 KEY = 30   # characters of the second line used as its key
 
 
@@ -47,7 +50,7 @@ def starts_low(line):
     if CLAUSE.match(t):
         return False
     t = t.lstrip("*")
-    return bool(t) and (t[0].islower() or t[0].isdigit() or t[0] == "$")
+    return bool(t) and (t[0].islower() or t[0].isdigit() or t[0] == "$" or REF.match(t) is not None)
 
 
 def find(lines):

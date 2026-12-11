@@ -10,6 +10,8 @@ Not reported, because no space is missing there:
 - the join falls on an edge inside a Word equation: base | subscript or superscript,
   numerator | denominator, a script followed by more math; the outer edges of an equation
   still count, so "$S′$đến" is reported;
+- both characters at the join are math (a Word equation or a "Math Text" run of simple $math$):
+  "f_t h" set as text reads "fth", notation, not a lost space;
 - in text runs, the join falls where a subscript or superscript starts (n_x written as "n" +
   subscript "x" reads "nx"), or where a script ends and an operator or digit follows ("h_0/2");
   a letter after a script is still reported (it may be a lost space: "σ_skhi");
@@ -24,7 +26,7 @@ split oddly around symbols, which the comparison above cannot see:
   "0≤$ε_b$");
 - [paren] a letter or digit right before "(" ("1,0(như"), or a letter right after ")" ("(1/r)được");
 - [symbol] an equation or a prime "′" followed by a word, or a word followed by an equation
-  ("$S′$đến", "a′thì");
+  ("$S′$đến", "a′thì"), not by a superscript or subscript alone ("thử¹⁾", a footnote mark);
 - [dash] a "−" or "–" after a space and glued to a word ("−theo"; not "h−a", "1−ω").
 A rule is not reported where the same token occurs in the source text, where the source has
 the same characters without a space, at the edge of a subscript or superscript, or in a URL.
@@ -160,7 +162,7 @@ def rule_hits(txt, mask, edges):
         if i > 0 and mask[i - 1] and word_at(i):          # equation | word
             hits.append((i, "symbol"))
         if i + 1 < len(txt) and mask[i + 1] and re.match(f"[{WORD}]", c) and i > 0 and text(i - 1) \
-                and re.match(f"[{WORD}]", txt[i - 1]):     # word | equation
+                and re.match(f"[{WORD}]", txt[i - 1]) and i + 1 not in edges:   # word | equation, not a script
             hits.append((i + 1, "symbol"))
     return hits
 
@@ -216,7 +218,8 @@ for par in x.iter(W + "p"):
         tok = m.group()
         if tok in have or tok not in glued or re.fullmatch(r"[\d,.]+", tok):   # skip TOC page numbers
             continue
-        real = [k for k in glued[tok] if m.start() + k not in edges]
+        real = [k for k in glued[tok] if m.start() + k not in edges
+                and not (mask[m.start() + k - 1] and mask[m.start() + k])]   # math | math: notation
         if real:
             found.setdefault(tok, (glued[tok][real[0]], txt.strip()[:110]))
 for tok, ((a, b), ctx) in sorted(found.items()):

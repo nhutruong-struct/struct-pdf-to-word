@@ -34,10 +34,10 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    ```bash
    zsh "<skill folder>/../convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
-   On Windows run the `.sh` scripts with `bash` (Git Bash, the shell Claude Code uses there) in place of `zsh`, here and in every phase; tell each phase agent so in its brief.
+   On Windows run the `.sh` scripts with `bash` (Git Bash, the shell Claude Code uses there) in place of `zsh`, here and in every phase; tell each phase agent so in its brief, and that a build of a long standard runs with `run_in_background` and `ex/` files are edited without `sed -i` (`reference/troubleshooting.md`).
 3. Read `HANDOFF.md`. If some phases are done, start from the first unfinished phase, or from the phase the user named. A work folder from plugin 2.7 or earlier numbers its phases 0, 1, 2, 3a, 3b, 4a, 4b, 5, 6: read them as 0, 1, 2, 3, 4, 5, 6, 7, 8 (the `Work` column of its status table says which is which).
 4. **Ask everything once, in one question round** (AskUserQuestion, up to 4 questions; skip any the user has already answered or that `HANDOFF.md` records):
-   - **Library folder** for phase 8, or "keep the result in the work folder only". If the library already has files with the same name: back them up as `<name>.bak-<YYYYMMDD>.<ext>` and replace (recommended), or leave them and stop before phase 8.
+   - **Library folder** for phase 8, or "keep the result in the work folder only". If the library already has files with the same name: back them up as `<name>.bak-<YYYYMMDD>.<ext>` and replace (recommended), or leave them and stop before phase 8. If the user wants the files next to the source PDF with plain names, the Word PDF would take the source PDF's name: ask in the same question for its name (`<file_stem> (formatted).pdf`) or whether to file the .docx only (TCVN 5575:2024 stopped in phase 8 on this).
    - **Normalizations** the review lists in part (b) (layout and typographic choices allowed by WORKFLOW.md section 2): keep them all (recommended), or follow the source verbatim.
    - **Suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (a letter or accent clearly wrong, never a number, symbol or formula).
    - Only if the work folder is not a new one: the start phase.
@@ -117,7 +117,7 @@ Goal: <document number> – phase <n>: <work>.
 Work folder: <absolute path>. Work only there.
 Read <absolute path of the plugin>/skills/convert-standard/SKILL.md, WORKFLOW.md sections 1–3 and phases/phase-<n>.md, and do exactly phase <n> in child mode.
      (phase 7: read <…>/skills/review-standard/SKILL.md and review in --child mode)
-Lane: <k, pages A-B: "work only in this lane folder; the other lanes are other agents'"; omit otherwise> · Part: <k, phase 7 parts only>
+Lane: <k, pages A-B: "work only in this lane folder; the other lanes are other agents'; your helper scripts go in the lane's qa/scratch/"; omit otherwise> · Part: <k, phase 7 parts only>
 Files yours: <"Files it may edit" column> · Not yours: every other file.
 Done when: venv/bin/python qa/gate.py <n> [--pages A-B | --part k] prints "GATE <n>: PASS", and every MANUAL line has been checked by eye.
 Evidence: each command run with the last lines of its output; HANDOFF.md updated.
