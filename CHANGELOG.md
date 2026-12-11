@@ -6,6 +6,8 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.10.0 – 2026-12-12
+
 Lessons from TCVN 5575:2024 (248 pages, 4 lanes, plugin 2.9.0, the first full run on Windows).
 
 ### Added
