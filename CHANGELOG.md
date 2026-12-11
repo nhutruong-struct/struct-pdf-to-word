@@ -24,6 +24,7 @@ Lessons from TCVN 5575:2024 (248 pages, 4 lanes, plugin 2.9.0, the first full ru
 - `lanes.py split` copies the other files of `ex/` (`draft.md`, `prose_bands.txt` and other phase notes) into each lane; `join` copies the lanes' `qa/out/eq-rects*.json` to the work folder, so the equation sheets of the whole document still find them after `clear`.
 - `qa/gate.py` 2/3/5: equation labels inside a `@FIG` picture (source side) and labels written in `@GRID` cells (both sides) are not counted and are listed as "not counted", so a table of formulas no longer fails gate 2 before phase 3 types it and gate 3 after.
 - `qa/spacing.py` no longer reports a join where both characters are math ("fth" for `$f_{t}h$`), or a word followed by a superscript or subscript alone (a footnote mark).
+- `AGENTS.md`: commits and pull requests are made as nhutruong-struct (repo-local `user.name`/`user.email`) with no `Co-Authored-By` trailer and no "Generated with Claude Code" line.
 - Docs: helper scripts of a lane go in the lane's `qa/scratch/` (WORKFLOW section 3, Coordinator brief); phase 2 names the `qa/out/eq-rects-*.json` files and `_b` keys; phase 3 `{img}` picture cells and re-checking grids after a math-spacing change; phase 6 looks at paragraph layout on every crop; the Coordinator asks for the Word PDF's name when the library is the source PDF's own folder; Windows notes on long builds and `sed -i` line ends; `reference/lessons.md` has the lessons of TCVN 5575:2024 and the tool defects still open, also in `ROADMAP.md`.
 
 ### Fixed
