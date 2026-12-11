@@ -50,6 +50,5 @@ First public release as `struct-pdf-to-word`, with Claude Code and Codex marketp
 
 ## Platforms and agents
 
-- **Windows with Microsoft Word.** PowerShell/COM in place of AppleScript in `finalize.sh`, the Windows path of `mathml2omml.xsl`, and a `setup` script for PowerShell.
 - **A path without Microsoft Word.** For example LibreOffice for the table of contents and the PDF export, with a bundled MathML-to-OMML transform; the output must pass the same checks.
 - **Codex orchestration.** Today Codex runs the phases by hand. An orchestrated mode needs a Coordinator that starts one Codex task per phase with the right model, runs the gate itself and keeps the review independent, as the Claude Code Coordinator does with its agents.

@@ -51,6 +51,7 @@ Talk to the user in their language (the source standards are usually Vietnamese)
    ```bash
    zsh "<skill folder>/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
+   On Windows run the `.sh` scripts with `bash` (Git Bash, the shell Claude Code uses there) in place of `zsh`; everything else is the same.
    Then follow `phases/phase-0.md`:
    - fill in `standard.json` (foreword copied verbatim from the PDF);
    - write the source's page, equation, table and figure counts into `HANDOFF.md`.

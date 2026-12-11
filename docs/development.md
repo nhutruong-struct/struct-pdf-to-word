@@ -36,7 +36,7 @@ For Codex, add the clone as a local marketplace:
 codex plugin marketplace add ./
 ```
 
-To run the tools you need what the plugin needs: macOS with Microsoft Word for the build and PDF export, and Python 3.9+. The repository checks below need only Python.
+To run the tools you need what the plugin needs: macOS or Windows with Microsoft Word for the build and PDF export, and Python 3.9+ (on Windows also Git Bash). The repository checks below need only Python.
 
 ## Checks
 
@@ -122,7 +122,7 @@ Paths below `…/convert-standard/` are in `plugins/struct-pdf-to-word/skills/co
   - the folder names `scripts`, `qa`, `ex`, `img`, used directly by the code.
 - **Check scripts keep the context small.** A new check calls `outfile.capture(name, problem, summary)` (`qa/outfile.py`) before it prints anything, prints its counts and the first problem lines, writes the full list to `qa/out/<check>.txt` and prints everything with `--all`. `gate.py` runs it with `--all`. A new visual comparison shows crops, not whole pages.
 - **Python** 3.9+, standard library plus the pinned dependencies in `tools/requirements.txt`. Scripts run from the work folder with `venv/bin/python` and find the work folder from their own path, not from the current directory.
-- **Shell** scripts are zsh (`#!/bin/zsh`); CI checks them with `zsh -n`.
+- **Shell** scripts run under zsh on macOS (`#!/bin/zsh`) and under bash (Git Bash) on Windows, so they are written in the subset both accept: `[[ ]]`, `(( ))`, `x=$(( x + 1 ))`, no zsh glob qualifiers, `;` before a closing `}`. CI checks them with `zsh -n` and `bash -n`. Word automation on Windows is `scripts/finalize_word.ps1` (Windows PowerShell 5.1, ASCII only).
 - **Skills** keep `name` equal to their folder name and a `description` that says what the skill does and when to use it. **Agents** keep a `tools` allowlist with only the tools they use.
 - **Workflow docs.** A rule every phase shares goes into `WORKFLOW.md` sections 1–3; a rule for one phase goes into that phase's file; syntax and settings go into `reference/`. A lesson from a real conversion goes into `reference/lessons.md` under the document it came from, as one short bullet written for any document, or better, into a new check or option.
 - **Writing.** Short sentences, concrete examples, no marketing. Commands in fenced code blocks, one command per block.

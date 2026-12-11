@@ -69,6 +69,28 @@ def write(path, text):
         f.write(text)
 
 
+def link(target, path):
+    """Symlink path -> target (relative to the folder of path).  Windows without the symlink privilege
+    (no Developer Mode): a directory junction for a folder, a hard link (else a copy) for a file."""
+    full = os.path.normpath(os.path.join(os.path.dirname(path), target))
+    if os.name == "nt":   # Windows rejects "/" in a link target
+        target, path = os.path.normpath(target), os.path.abspath(path)
+    try:
+        os.symlink(target, path, target_is_directory=os.path.isdir(full))
+        return
+    except OSError:
+        if os.name != "nt":
+            raise
+    if os.path.isdir(full):
+        import _winapi
+        _winapi.CreateJunction(os.path.abspath(full), path)
+        return
+    try:
+        os.link(full, path)
+    except OSError:
+        shutil.copy2(full, path)
+
+
 def key_page(key):
     m = re.match(r"[pm](\d+)", key)
     return int(m.group(1)) if m else None
@@ -177,10 +199,10 @@ def split(cuts):
         json.dump(tab[k], open(os.path.join(d, "ex/tables.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         shutil.copy2(p("ex/rects.json"), os.path.join(d, "ex/rects.json"))
         shutil.copy2(p("standard.json"), os.path.join(d, "standard.json"))
-        os.symlink("../../../ex/img", os.path.join(d, "ex/img"))
+        link("../../../ex/img", os.path.join(d, "ex/img"))
         for f in ("src.pdf", "venv"):
             if os.path.exists(p(f)):
-                os.symlink(f"../../{f}", os.path.join(d, f))
+                link(f"../../{f}", os.path.join(d, f))
         shutil.copytree(p("scripts"), os.path.join(d, "scripts"), ignore=shutil.ignore_patterns("__pycache__"))
         os.makedirs(os.path.join(d, "qa/out"))
         for f in os.listdir(p("qa")):
