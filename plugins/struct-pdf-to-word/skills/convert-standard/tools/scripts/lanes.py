@@ -14,6 +14,9 @@ each a small work folder of its own with the part of the data that belongs to it
   lanes/<k>/ex/tables.json  the tables its src.txt uses (or whose key page is its own)
   lanes/<k>/ex/rects.json   a copy of the whole file (the checks read figure areas from it)
   lanes/<k>/ex/img          the work folder's ex/img (keys carry their page, so lanes never clash)
+  lanes/<k>/ex/<other>      a copy of every other file of the work folder's ex/ (draft.md,
+                            prose_bands.txt and other phase notes), for reading; join does not
+                            bring these back
   lanes/<k>/standard.json   a copy
   lanes/<k>/HANDOFF.md      the lane's own notes: (a), (b), (c), lessons, continue here
   lanes/<k>/qa/             the check scripts, its own qa/out/ and review_conclusions.tsv
@@ -32,12 +35,15 @@ the page (give ":<y>" in pt when it cannot).  Lane 1 starts at the first body pa
 `join` puts the lanes back together in the work folder: src.txt, eqs.txt and tables.json from the
 lanes in order; rects.json and standard.json key by key from what each lane changed against the
 copy it started from (a key two lanes changed differently is a conflict and nothing is written);
-the lanes' review conclusions added to qa/review_conclusions.tsv; each lane's HANDOFF.md notes
+the lanes' review conclusions added to qa/review_conclusions.tsv; each lane's extra equation
+rectangles (qa/out/eq-rects*.json, for eqsheet.py) copied to the work folder's qa/out/, so the
+equation sheets of the whole document still find them after `clear`; each lane's HANDOFF.md notes
 under "## Lane notes" in HANDOFF.md.  The work folder's ex/ files must not have changed since
 the split (--force joins anyway, overwriting them).  Then build, finalize and run the gates of the
 whole document as usual.  `clear` removes lanes/ after a join.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -52,6 +58,7 @@ import stdcfg  # noqa: E402
 LANES = os.path.join(ROOT, "lanes")
 BASE = os.path.join(LANES, ".base")
 DATA = ("ex/src.txt", "ex/eqs.txt", "ex/tables.json", "ex/rects.json", "standard.json")
+LANE_EX = {os.path.basename(f) for f in DATA if f.startswith("ex/")}   # ex/ files split or copied by name
 KEY = re.compile(r"\b[pm]\d+(?:_\d+|t\d+)\w*")   # extraction keys: p28_2, p45t1, m37_1
 
 
@@ -200,6 +207,9 @@ def split(cuts):
         shutil.copy2(p("ex/rects.json"), os.path.join(d, "ex/rects.json"))
         shutil.copy2(p("standard.json"), os.path.join(d, "standard.json"))
         link("../../../ex/img", os.path.join(d, "ex/img"))
+        for f in sorted(os.listdir(p("ex"))):   # phase notes such as prose_bands.txt, draft.md
+            if f not in LANE_EX and os.path.isfile(p("ex", f)):
+                shutil.copy2(p("ex", f), os.path.join(d, "ex", f))
         for f in ("src.pdf", "venv"):
             if os.path.exists(p(f)):
                 link(f"../../{f}", os.path.join(d, f))
@@ -348,6 +358,7 @@ def join(force):
             rows[rid] = line
     if rows:
         write(p("qa/review_conclusions.tsv"), "\n".join(head + [rows[r] for r in order]) + "\n")
+    rect_files = copy_rect_files(dirs)
     # lane notes into HANDOFF.md, one marked block per lane (a rerun replaces it)
     hand = read(p("HANDOFF.md"))
     if "## Lane notes" not in hand:
@@ -364,7 +375,26 @@ def join(force):
             shutil.copy2(p(f), os.path.join(BASE, os.path.basename(f)))
     write(os.path.join(BASE, "joined"), time.strftime("%Y-%m-%d %H:%M:%S"))
     print(f"joined {len(dirs)} lanes: src.txt {sum(s.count(chr(10)) + 1 for s in srcs)} lines, "
-          f"{len([l for l in eqs if '|' in l])} equations, {len(tables)} tables, {len(rows)} review conclusions")
+          f"{len([l for l in eqs if '|' in l])} equations, {len(tables)} tables, {len(rows)} review conclusions"
+          + (f", equation rectangle files {', '.join(rect_files)}" if rect_files else ""))
+
+
+def copy_rect_files(dirs):
+    """Copy each lane's qa/out/eq-rects*.json (source rectangles of equations with no band, such
+    as split "_b" keys, phase 2) to the work folder's qa/out/, where eqsheet.py reads them.  A
+    name another lane already used for different content gets the prefix "eq-rects-lane<k>-"."""
+    done = []
+    os.makedirs(p("qa/out"), exist_ok=True)
+    for k, d in enumerate(dirs, 1):
+        for f in sorted(glob.glob(os.path.join(d, "qa", "out", "eq-rects*.json"))):
+            name = os.path.basename(f)
+            dest = p("qa/out", name)
+            if os.path.exists(dest) and read(dest) != read(f) and name in done:
+                name = f"eq-rects-lane{k}-" + name[len("eq-rects"):].lstrip("-")
+                dest = p("qa/out", name)
+            shutil.copy2(f, dest)
+            done.append(name)
+    return done
 
 
 def status():
