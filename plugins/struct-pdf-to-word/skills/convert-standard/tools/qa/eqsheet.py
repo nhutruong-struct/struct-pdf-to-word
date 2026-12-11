@@ -9,10 +9,12 @@ usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq] [--rects FILE.json ...]
 
 - eqs.txt lines are `key | (number) | LaTeX`; blank lines and lines starting with `#` are
   skipped, and only the first two `|` split a line, so the LaTeX may contain `|`.
-- The source crop is the key's rectangle in ex/rects.json. `--rects FILE.json` (repeatable) adds
-  or overrides rectangles, `{"key": [page, x0, y0, x1, y1]}` in PDF points as in rects.json: for
-  equations typed from text lines (keys with no band) or a tighter crop, without editing
-  rects.json, which `tabcmp.py` also reads.
+- The source crop is the key's rectangle in ex/rects.json. Every `qa/out/eq-rects*.json` file,
+  then each `--rects FILE.json` (repeatable), adds or overrides rectangles, `{"key": [page, x0,
+  y0, x1, y1]}` in PDF points as in rects.json: for equations typed from text lines (keys with
+  no band), a band split into two keys (`p117_2_b`) or a tighter crop, without editing
+  rects.json, which `tabcmp.py` also reads.  `lanes.py join` copies the lanes' files there.
+- With --pages, a key with no rectangle is placed by the page in its name (`p117_2_b`: 117).
 - A numbered equation is found in the output by its number at the right margin, searching
   forward from the previous one.  Unnumbered equations are taken in src.txt order (`@MATH`
   lines included, so they are not mistaken for one another): each is the display formula (a
@@ -22,6 +24,7 @@ usage: eqsheet.py out.pdf [--pages A-B] [--prefix qa/eq] [--rects FILE.json ...]
 - A key missing from rects.json, or an equation not found in the output, gets a red strip
   instead of its crop; both are listed at the end.
 """
+import glob
 import json
 import os
 import re
@@ -185,6 +188,7 @@ def main():
     src = fitz.open(S + "src.pdf")
     out = fitz.open(os.path.join(S, args[0]))
     rects = json.load(open(S + "ex/rects.json"))
+    extra = sorted(glob.glob(S + "qa/out/eq-rects*.json")) + extra
     for f in extra:
         rects.update(json.load(open(os.path.join(S, f))))
     eqs = load_eqs(S + "ex/eqs.txt")
@@ -203,9 +207,12 @@ def main():
             pno, *r = rects[name]
             a = src[pno - 1].get_pixmap(dpi=130, clip=fitz.Rect(r) + (-2, -4, 2, 4))
         else:
-            no_rect.append(name)
+            m = re.match(r"[pm](\d+)", name)   # a lane-local or split key: the page in its name
+            pno = int(m.group(1)) if m else None
         if pages and pno is not None and not pages[0] <= pno <= pages[1]:
             continue
+        if a is None:
+            no_rect.append(name)
         if found[k]:
             b = out[found[k][0]].get_pixmap(dpi=130, clip=found[k][1])
         else:
