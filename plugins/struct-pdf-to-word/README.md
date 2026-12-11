@@ -19,7 +19,7 @@ Struct PDF to Word turns a technical standard (TCVN, TCXDVN, QCVN…) from a tex
 - `convert-standard`: phases 0–6 and 8;
 - `review-standard`: phase 7, independent review.
 
-Requirements: macOS with Microsoft Word, Python 3.9+.
+Requirements: macOS or Windows 10/11 with Microsoft Word (desktop), Python 3.9+; on Windows, Git Bash (with Git for Windows).
 
 Install in Claude Code:
 

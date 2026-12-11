@@ -34,6 +34,7 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    ```bash
    zsh "<skill folder>/../convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
+   On Windows run the `.sh` scripts with `bash` (Git Bash, the shell Claude Code uses there) in place of `zsh`, here and in every phase; tell each phase agent so in its brief.
 3. Read `HANDOFF.md`. If some phases are done, start from the first unfinished phase, or from the phase the user named. A work folder from plugin 2.7 or earlier numbers its phases 0, 1, 2, 3a, 3b, 4a, 4b, 5, 6: read them as 0, 1, 2, 3, 4, 5, 6, 7, 8 (the `Work` column of its status table says which is which).
 4. **Ask everything once, in one question round** (AskUserQuestion, up to 4 questions; skip any the user has already answered or that `HANDOFF.md` records):
    - **Library folder** for phase 8, or "keep the result in the work folder only". If the library already has files with the same name: back them up as `<name>.bak-<YYYYMMDD>.<ext>` and replace (recommended), or leave them and stop before phase 8.
@@ -44,8 +45,8 @@ This skill needs the Agent tool and the plugin's agents (Claude Code, desktop ap
    Write the answers in `HANDOFF.md` under `## Run decisions`, so a later session follows the same policy. Besides that section, the Coordinator writes only `## Lessons for the plugin` (section 8) and `## Usage` (section 7).
 5. Before the first agent:
    - If the session's permission mode asks before edits or shell commands, tell the user in one line that every such prompt pauses the run, and that auto mode (or accept edits) lets it run through. Their choice; do not change it yourself.
-   - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the Mac does not sleep during a run of several hours.
-   - **Word's folder access, while the user is here.** Word asks once for access to a folder it has not saved into ("Grant File Access"); an unattended agent cannot answer, and on TCVN 10304:2025 the first `finalize.sh` of phase 2 hung on it and the phase was `BLOCKED`. Tell the user to watch for the dialog, then run one finalize of an empty document in the work folder:
+   - If a keep-awake tool is available (desktop app: `request_keep_awake`), use it, so the computer does not sleep during a run of several hours.
+   - **Word's folder access, while the user is here** (macOS; on Windows run the same probe, with `bash` in place of `zsh`, to check that Word starts through COM: Windows has no access dialog). Word asks once for access to a folder it has not saved into ("Grant File Access"); an unattended agent cannot answer, and on TCVN 10304:2025 the first `finalize.sh` of phase 2 hung on it and the phase was `BLOCKED`. Tell the user to watch for the dialog, then run one finalize of an empty document in the work folder:
      ```bash
      venv/bin/python -c "import docx; docx.Document().save('qa/word-access.docx')" && zsh scripts/finalize.sh qa/word-access.docx qa/word-access_f.docx qa/word-access.pdf; rm -f qa/word-access*
      ```

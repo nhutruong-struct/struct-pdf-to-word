@@ -24,6 +24,7 @@ Gate:
    ```bash
    venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx out_f.docx out.pdf
    ```
+   On Windows: `bash scripts/finalize.sh …` in place of `zsh scripts/finalize.sh …`.
 2. Export the equation comparison images:
    ```bash
    venv/bin/python qa/eqsheet.py out.pdf

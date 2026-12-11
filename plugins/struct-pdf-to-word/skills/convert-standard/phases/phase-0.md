@@ -8,6 +8,7 @@ Also needed: `../reference/standard-json.md`; lesson "Measure the page geometry 
    ```bash
    zsh "<plugin>/skills/convert-standard/tools/setup.sh" "<file.pdf>" "<work folder>"
    ```
+   On Windows run the `.sh` scripts with `bash` (Git Bash, the shell Claude Code uses there) in place of `zsh`; everything else is the same.
 3. Fill in `standard.json`:
    - document number and title;
    - `skip_pages`: pages that are not body content (back cover, contents, foreword);
