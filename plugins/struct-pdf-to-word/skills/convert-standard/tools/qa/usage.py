@@ -12,7 +12,9 @@ Options:
   --handoff  replace the body of the "## Usage" section of HANDOFF.md (or PATH, a .md file) with the
              table; a folder or .jsonl file right after --handoff is read as a transcript, not as PATH
 With no FOLDER_OR_FILE and no project folder for the work folder (a Coordinator started from the
-desktop app or from another folder), the sessions whose transcript names the work folder are read.
+desktop app or from another folder, such as the source PDF's folder), the sessions whose transcript
+names the work folder are read.  The name is matched as the transcripts write it: JSON-escaped
+backslashes and non-ASCII letters as UTF-8 (Windows), or with forward slashes (Git Bash).
 Read-only except for --handoff.  Never prints message contents beyond the 50-character label.
 """
 import argparse, datetime, glob, json, os, re, sys
@@ -47,6 +49,21 @@ def mentions(path, needles, size=1 << 20):
             tail = block[-keep:]
 
 
+def path_needles(path):
+    """Byte strings a transcript (JSONL) may hold for a folder path: as written, JSON-escaped
+    with UTF-8 letters (Claude Code writes "C:\\\\Kết cấu" for C:\\Kết cấu) or with \\u escapes,
+    with "/" for "\\" (Git Bash commands), in NFC and NFD, the drive letter in either case."""
+    import unicodedata
+    forms = set()
+    for p in {path, path.replace("\\", "/")}:
+        for q in {p, p[:1].swapcase() + p[1:] if re.match(r"[A-Za-z]:", p) else p}:
+            for n in ("NFC", "NFD"):
+                t = unicodedata.normalize(n, q)
+                forms |= {t.encode("utf-8"), json.dumps(t, ensure_ascii=False)[1:-1].encode("utf-8"),
+                          json.dumps(t)[1:-1].encode("ascii")}
+    return forms
+
+
 def default_targets():
     """The Claude Code project folder of the work folder; failing that, the sessions of any project
     folder whose transcript names the work folder (a Coordinator run from the desktop app or from
@@ -59,7 +76,7 @@ def default_targets():
     for entry in sorted(glob.glob(os.path.join(root, mangled[:200] + "*"))):
         if os.path.isdir(entry):
             return [entry]
-    needles = {S.encode("utf-8"), json.dumps(S)[1:-1].encode("ascii")}
+    needles = path_needles(S)
     targets = []
     for session in sorted(glob.glob(os.path.join(root, "*", "*.jsonl"))):
         if mentions(session, needles):

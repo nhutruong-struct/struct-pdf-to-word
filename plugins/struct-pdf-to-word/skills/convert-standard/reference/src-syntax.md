@@ -31,7 +31,9 @@ Inside a line:
 - `**bold**`, `*italic*`;
 - `\*` is a literal asterisk, e.g. `СНиП 2.01.07-85\*`;
 - `$W_{k}$`, `$h^{2}$`, `$\bar{α}$` are math symbols. Greek letters can be written directly or as `\gamma`.
-- Simple inline math (no `\frac`, `\sqrt`, `\bar`…) is set as text runs: letters italic, `\mathrm{max}` and `\text{tb}` upright, and a relation sign on the baseline gets one space on each side, as Word's equation editor sets it (`$a=b$` → "a = b").
+- Simple inline math (no `\frac`, `\sqrt`, `\bar`…) is set as text runs: letters italic, `\mathrm{max}`, `\text{tb}` and function names (`\sin`, `\arcsin`, `\min`…) upright. As Word's equation editor sets them, a relation sign on the baseline gets one space on each side, also after a subscript (`$a=b$` → "a = b", `$m_{ef}≤20$` → "mef ≤ 20"), and so does a binary `+ − ± ∓` between two operands (`$1,2-0,5β+0,3β^{2}$` → "1,2 − 0,5β + 0,3β²"); a sign at the start, after `(`, a relation or a comma stays glued (`$x = -1$` → "x = −1"). `-` is a minus sign "−", as in display equations. `\ ` is a space and `\,` a thin space.
+- `\text{…}` keeps its spaces in display equations too (`\text{trong đó}`).
+- A superscript or subscript written right after a word (`thử${}^{1)}$`, a footnote mark) stays on the word; only a letter without an accent is taken into the math (`x${}_{y}$` is set as `$x_{y}$`).
 - A digit written right before inline math stays glued to it: `0,1$g$` → "0,1g", `25$d$` → "25d". Write the space when the page shows one (`bằng 2 $h$`).
 - A superscript lost in extraction can show up as the first character of the next line ("kN/m" then a line starting "3 …", even read as `NOTE 3 …`): put it back on the unit as a superscript, as the page shows it.
 
@@ -43,6 +45,9 @@ Inside a line:
 - A cell starting with `L:` is left-aligned.
 - A last row that is one full-width cell (`text | < | <`, usually the notes) may split across pages; other rows never split, and short tables and the last rows of long ones keep together.
 - An empty cell stays empty: nothing between the two `|`.
+- `{img <key> <width cm>}` as a whole cell puts the picture `ex/img/<key>.png` in it (a drawing inside a table cell).
+- A cell (or a `//` part of one) that holds only one `$…$` with a fraction, root or sum, and at most a closing `.,;:`, is set as a display equation, so its fractions are full size (Word sets inline math in a cell at script size, even `\dfrac`).
+- A formula number in a cell has no right tab: it follows the formula (`… // (A.7)`, a part of its own, puts it on its own line).
 
 ```
 @GRID 1.6,1,1,1,1,1 H=1

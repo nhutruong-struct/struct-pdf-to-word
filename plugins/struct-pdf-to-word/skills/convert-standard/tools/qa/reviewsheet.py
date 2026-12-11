@@ -16,7 +16,9 @@ usage: reviewsheet.py out.pdf [ITEMS] [--ids r1a2b3c,r4d5e6f] [--pages A-B] [--p
   sit, votes are smoothed over +-2 tokens, and the best start wins when it reaches 40 % of the
   target (2 votes minimum, 1 for a single token).  The source is searched on the item's page and
   its neighbours, the output on every page, preferring pages near where the source page maps
-  to (the median page offset of the last confident matches).
+  to (the median page offset of the last confident matches; before the first one, the page's
+  share of the source pages, counted from the lane's first page in a lane, whose out.pdf holds
+  only its own part).
 - The source's running header and page number are dropped, on landscape pages too (by their
   text near the page edge, see stdcfg.in_header_footer), so a place is never matched to them.
 - At the default 100 dpi an image is about 1500 px wide, which a model reads without
@@ -128,7 +130,8 @@ def locate(doc, target, pages, expect, drop_header=False, index=None, penalty=0.
     Every target token votes for the start position it would sit at; votes are smoothed over
     +-2 tokens and the best start wins when it reaches 40 % of the target (2 votes minimum,
     1 for a single token).  Among those, a start loses `penalty` votes per page away from expect;
-    ties go to the page closest to expect, then to the smallest start.  Returns (page, Rect,
+    ties go to the page closest to expect, then to the start with the most unsmoothed votes (the
+    smoothing gives the starts up to 2 tokens off the same score), then to the smallest start.  Returns (page, Rect,
     votes / target length).
     """
     if not target:
@@ -153,7 +156,7 @@ def locate(doc, target, pages, expect, drop_header=False, index=None, penalty=0.
     for (pno, s), sc in scores.items():
         if sc < need:
             continue
-        key = (-(sc - penalty * abs(pno - expect)), abs(pno - expect), s)
+        key = (-(sc - penalty * abs(pno - expect)), abs(pno - expect), -votes.get((pno, s), 0), s)
         if best is None or key < best[0]:
             best = (key, pno, s, sc)
     if best is None:
@@ -267,6 +270,9 @@ def main():
     out = fitz.open(resolve(args.out))
     out_index = build_index(out, range(len(out)), False)
     src_pages, out_pages = len(src), len(out)
+    lane = stdcfg.lane()   # in a lane, out.pdf holds only source pages A..B
+    first = lane["pages"][0] if lane else 1
+    span = ((lane["pages"][1] or src_pages) if lane else src_pages) - first + 1
 
     places, missing_src, missing_out = [], [], []
     offsets = []   # source page - output page of confident matches: where the next place should be
@@ -277,7 +283,7 @@ def main():
         if offsets:
             expect = page - 1 - sorted(offsets[-15:])[len(offsets[-15:]) // 2]
         else:
-            expect = round(page * out_pages / src_pages) - 1 if src_pages else 0
+            expect = round((page - first + 1) * out_pages / span) - 1 if span > 0 else 0
         expect = min(max(expect, 0), out_pages - 1)
         out_hit = locate(out, it["out"], range(out_pages), expect, index=out_index, penalty=0.5)
         if src_hit and out_hit and out_hit[2] >= 0.7:
