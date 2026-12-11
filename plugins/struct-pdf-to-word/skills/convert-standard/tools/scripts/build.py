@@ -34,7 +34,10 @@ TEXT_W_PT = TEXT_W / 12700
 LM_L, LM_R, LM_T, LM_B = Cm(1.5), Cm(1.5), Cm(2.0), Cm(1.8)
 LAND_TEXT_W = PAGE_H - LM_L - LM_R
 
-XSL = etree.XSLT(etree.parse("/Applications/Microsoft Word.app/Contents/Resources/mathml2omml.xsl"))
+import wordpath
+if wordpath.mml2omml_xsl() is None:
+    sys.exit(f"build.py: {wordpath.missing()}")
+XSL = etree.XSLT(etree.parse(wordpath.mml2omml_xsl()))
 MNS = "http://www.w3.org/1998/Math/MathML"
 
 GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "varepsilon": "ε", "zeta": "ζ",

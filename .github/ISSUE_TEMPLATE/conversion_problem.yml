@@ -36,6 +36,6 @@ body:
     id: env
     attributes:
       label: Environment
-      description: Plugin version, Claude Code or Codex (and version), model, macOS and Word versions.
+      description: Plugin version, Claude Code or Codex (and version), model, operating system (macOS or Windows) and Word versions.
     validations:
       required: true

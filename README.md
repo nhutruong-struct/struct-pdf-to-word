@@ -12,12 +12,12 @@ An agent plugin for **Claude Code** (and, experimentally, **Codex**) that turns 
 
 ## Status and limits
 
-Latest release: see [Releases](https://github.com/nhutruong-struct/struct-pdf-to-word/releases/latest) and the [changelog](CHANGELOG.md). Supported now: Vietnamese technical standards (TCVN, TCXDVN, QCVN…) as a PDF with a **text layer**, on **macOS with Microsoft Word**, with **Claude Code** (desktop app or CLI). Not yet: scans (OCR), two-column layouts, Windows, other languages; on Codex the phases run by hand only (see the [roadmap](ROADMAP.md)). The workflow comes from two real conversions (TCVN 2737:2023 and TCVN 5574:2018); a full unattended run on 2.3 or later has not been measured yet.
+Latest release: see [Releases](https://github.com/nhutruong-struct/struct-pdf-to-word/releases/latest) and the [changelog](CHANGELOG.md). Supported now: Vietnamese technical standards (TCVN, TCXDVN, QCVN…) as a PDF with a **text layer**, on **macOS or Windows with Microsoft Word**, with **Claude Code** (desktop app or CLI). Not yet: scans (OCR), two-column layouts, other languages; on Codex the phases run by hand only (see the [roadmap](ROADMAP.md)). The workflow comes from two real conversions (TCVN 2737:2023 and TCVN 5574:2018); a full unattended run on 2.3 or later has not been measured yet.
 
 ## Requirements
 
-- **macOS** with **Microsoft Word** (equation conversion, table of contents, PDF export).
-- **Python 3.9+** as `python3`; `setup.sh` installs the pinned libraries into a `venv/` in each work folder.
+- **macOS** or **Windows 10/11** with **Microsoft Word** desktop (equation conversion, table of contents, PDF export). On Windows also Git Bash (part of Git for Windows, which Claude Code uses as its shell): the `.sh` scripts run with `bash` in place of `zsh`, and Word is driven through COM by PowerShell.
+- **Python 3.9+** as `python3` (on Windows `python` or `py` also works); `setup.sh` installs the pinned libraries into a `venv/` in each work folder.
 - **Claude Code** with access to Opus and Sonnet, or **Codex**.
 - A PDF with a text layer.
 

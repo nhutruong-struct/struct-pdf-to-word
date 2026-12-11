@@ -7,14 +7,16 @@ Also needed: `../reference/src-syntax.md`, `../reference/standard-json.md`; in `
 venv/bin/python scripts/build.py out.docx && zsh scripts/finalize.sh out.docx out_f.docx out.pdf
 ```
 
-`finalize.sh` drives Word:
+On Windows: `bash scripts/finalize.sh …` in place of `zsh scripts/finalize.sh …`.
+
+`finalize.sh` drives Word (AppleScript on macOS; on Windows COM, through `scripts/finalize_word.ps1`, in a hidden Word instance of its own):
 1. open the file;
 2. update the table of contents;
 3. save the .docx;
 4. export the PDF;
 5. close the file.
 
-On the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on. Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name and takes a lock (`FINALIZE_LOCK`, one per user), so runs from several work folders or lanes take turns in Word instead of closing each other's document: a run that finds Word busy prints `waiting for …` and waits up to 1800 s (`FINALIZE_LOCK_WAIT`), then stops with exit code 3. In a lane (`lanes/<k>/`) Word works in the work folder, which it was granted in phase 0.
+On macOS, on the first run Word asks for access to the folder ("Grant File Access"): allow it. If Word does not finish within 300 s (`FINALIZE_TIMEOUT`), `finalize.sh` stops with exit code 2 and says why: almost always a dialog Word is waiting on (on Windows it ends the run's hidden Word instance). Answer or close it in Word, then run it again. `WORD_DIR=<folder>` makes Word work in a folder it can already write to. Each run uses its own temporary file name and takes a lock (`FINALIZE_LOCK`, one per user), so runs from several work folders or lanes take turns in Word instead of closing each other's document: a run that finds Word busy prints `waiting for …` and waits up to 1800 s (`FINALIZE_LOCK_WAIT`), then stops with exit code 3. In a lane (`lanes/<k>/`) Word works in the work folder, which it was granted in phase 0.
 
 Run the full set of checks (`venv/bin/python qa/gate.py 5` runs them all except `tabwords.py`, `eqsheet.py` and `greek.py`). Each prints a count and its first problem lines; the full list is in `qa/out/<check>.txt`:
 
