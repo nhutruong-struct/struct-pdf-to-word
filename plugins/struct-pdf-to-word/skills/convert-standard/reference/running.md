@@ -5,8 +5,9 @@ Part of the struct-pdf-to-word workflow. Read [`../WORKFLOW.md`](../WORKFLOW.md)
 ## Setup and folders
 
 **Machine requirements:**
-- macOS with **Microsoft Word**. Word provides `mathml2omml.xsl` for equation conversion, and is used to update the TOC and export the PDF.
-- Python 3.9 or later (`python3`).
+- macOS or Windows 10/11 with **Microsoft Word** (desktop). Word provides its MathML-to-OMML stylesheet for equation conversion (`mathml2omml.xsl` on macOS, `MML2OMML.XSL` under `Program Files\Microsoft Office` on Windows; `MML2OMML_XSL` names it when Office is elsewhere), and is used to update the TOC and export the PDF: through AppleScript on macOS, through COM (PowerShell, built into Windows) on Windows.
+- Python 3.9 or later (`python3`, or `python` / `py` on Windows).
+- On Windows, Git Bash (it comes with Git for Windows, which Claude Code uses as its shell): the `.sh` scripts run with `bash` in place of `zsh`. `setup.sh` makes `venv/bin/python` a wrapper around the venv's `Scripts/python.exe` that runs Python in UTF-8 mode, so every other command is the same as on macOS.
 
 **Install the plugin** `struct-pdf-to-word`: see the repository `README.md`.
 It provides:
@@ -70,7 +71,7 @@ venv/bin/python qa/usage.py [--since 2026-12-07] [--tools]
 
 It reads the transcripts Claude Code keeps for the work folder (`~/.claude/projects/<work folder path with every other character as "-">`, the Coordinator's agents under `<session>/subagents/`); when there is no such folder (a Coordinator started from the desktop app or another folder), it reads the sessions whose transcript names the work folder. Folders or `.jsonl` files given on the command line are read instead. It prints one row per session or agent: model, turns, context at the start and at the peak, input (cache reads), output, images; `--handoff` writes the table into `HANDOFF.md` → `## Usage`.
 
-For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the Mac awake. Word may ask once for access to a folder it has not saved into before.
+For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the computer awake. On macOS Word may ask once for access to a folder it has not saved into before.
 
 The Coordinator **never edits content itself**. In one folder, phases run **one after another**, because phases 1–6 all edit `ex/src.txt`. A long standard is cut into lanes, folders of their own that run side by side (below); the read-only review parts of phase 7 also run side by side.
 
@@ -84,7 +85,7 @@ You can still run each phase by hand with `/struct-pdf-to-word:convert-standard 
   - what to do with the **normalizations** the review lists in part (b): keep them (recommended) or follow the source verbatim;
   - what to do with **suspected source errors** in part (c): keep the source verbatim and list them (recommended), or fix obvious typos (never a number, symbol or formula);
   - the start phase, only for a work folder that already has progress.
-- **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the Mac awake and sends push notifications where the tools exist.
+- **Unattended run.** The Coordinator runs the gate itself after every agent (an agent's report is not evidence), sends defects back to the same agent, keeps the computer awake and sends push notifications where the tools exist.
 - **Long standards** (over about 80 pages) run in **lanes**. After phase 1 the Coordinator cuts the work folder into lanes of about 60 source pages at clause or appendix headings (`scripts/lanes.py split --cut "# 6@61" …`); each lane is a folder `lanes/<k>/` with its part of `ex/` and its own `HANDOFF.md`, and every check there reads only the lane's part of `src.pdf`. Phases 2 → 3 → 4 run one after another inside a lane, the lanes side by side, each gated in its folder with `qa/gate.py <phase>`. `lanes.py join` puts them back together for phase 5; phase 6 runs in lanes again (about 100 `REVIEW` lines each), then a last join, build and gates 5 and 6 on the whole document. The review runs as 2–3 reviewers in parallel whose parts `qa/review_merge.py` merges.
   - **How many at once:** `max_lanes` in `standard.json` (default 3). Lanes cut the time, not the tokens: about the same tokens are spent in a shorter time, so three Opus agents at once reach a plan's rate limit three times as fast. Lower it to 2 when the run hits rate limits.
   - **Word** converts one document at a time: `finalize.sh` takes a lock, so a lane's finalize waits while another lane's runs (`FINALIZE_LOCK_WAIT`, default 1800 s). In a lane Word works in the work folder, which it was granted at the start.

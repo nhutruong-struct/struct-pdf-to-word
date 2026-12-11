@@ -6,6 +6,10 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+### Added
+
+- Windows 10/11 with Microsoft Word: `setup.sh` and `finalize.sh` also run under bash (Git Bash) and pick `python3`, `python` or `py`; on Windows `setup.sh` makes `venv/bin/python` a wrapper that runs the venv's `Scripts/python.exe` in UTF-8 mode, so the workflow's commands stay the same; `finalize.sh` drives Word through COM (`scripts/finalize_word.ps1`, Windows PowerShell, no new dependency) in a hidden Word instance of its own that it quits, or ends on a timeout, without touching Word windows the user has open; `scripts/wordpath.py` finds Word's MathML-to-OMML stylesheet on macOS or under `Program Files\Microsoft Office` (`MML2OMML_XSL` overrides) for `build.py`, `gate.py 0` and `setup.sh`; `lanes.py` falls back to a directory junction or a hard link where Windows refuses a symlink. CI checks the shell scripts with `bash -n` as well as `zsh -n`.
+
 ## 2.8.0 – 2026-12-08
 
 Phases numbered 0–8, parallel lanes for long standards, and lessons from TCVN 9386:2012 (230 pages, plugin 2.7.0).

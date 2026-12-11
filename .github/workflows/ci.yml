@@ -23,4 +23,4 @@ jobs:
       - name: Shell syntax
         run: |
           sudo apt-get install -y -qq zsh >/dev/null
-          for f in $(find plugins -name '*.sh'); do zsh -n "$f"; done
+          for f in $(find plugins -name '*.sh'); do zsh -n "$f" && bash -n "$f"; done
