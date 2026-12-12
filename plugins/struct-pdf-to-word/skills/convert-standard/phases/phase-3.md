@@ -5,7 +5,8 @@ Also needed: `../reference/src-syntax.md` (`@TABLE`, `@GRID`), `../reference/sta
 
 - **Tables that `tables.json` reads correctly:** use `@TABLE pPAGEtN`.
   - Fix misread cells with `table_fix` in `standard.json`, as `{"wrong text": "right text"}`.
-- **Complex tables** (multi-level merged cells, math in cells, tables `tables.json` misreads badly): retype them as an `@GRID ... @ENDGRID` block (`../reference/src-syntax.md`).
+- **Complex tables** (multi-level merged cells, math in cells, tables `tables.json` misreads badly): retype them as an `@GRID ... @ENDGRID` block (`../reference/src-syntax.md`). A drawing inside a cell is a picture cell, `{img <key> <width cm>}`, cropped from the source. A cell that holds only one formula with a fraction, root or sum (and at most a closing `;`) is set as a display equation, so its fractions are full size.
+- **After any change to the math spacing** (a plugin update, a sweep over `$…$`), rebuild and look at every `@GRID` table again: on TCVN 5575:2024 four grids already checked wrapped their cells after one.
 - **Tables printed on landscape pages** (many columns): list their captions under `landscape_tables` in `standard.json` (`../reference/standard-json.md`). On a portrait page their cells break one character per line.
 - **Empty source cells** stay empty.
 - The same misread in many cells (a look-alike letter, a lost space) is fixed with `scripts/sweep.py`, which also sweeps `ex/tables.json`.

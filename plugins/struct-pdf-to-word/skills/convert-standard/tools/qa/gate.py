@@ -75,11 +75,59 @@ COLNUM = re.compile(r"\(\d+\)")
 EQLABEL = re.compile(r".*?\(((?:\d+|[A-Z]\.\d+)(?:\.\d+)*[a-z]?)\)")
 
 
-def eqnums(pdf, first, looks=None, lane=False):
+LABEL = re.compile(r"\(((?:\d+|[A-Z]\.\d+)(?:\.\d+)*[a-z]?)\)")
+
+
+def label_skips():
+    """What eqnums leaves out, the same way on both sides, from src.txt:
+    - figures: {page: [Rect]} of the `@FIG` keys' rectangles in ex/rects.json.  A label drawn
+      inside a figure (a table printed as a picture band, before phase 3 types it) is text in
+      src.pdf but part of an image in out.pdf; only the source side uses these;
+    - grid: the labels written in `@GRID` cells ("(G.8)" in a table of formulas) and not also
+      used by a display equation (`@EQ`, `@MATH`).  In out.pdf they sit in a Word table, which
+      find_tables finds; in src.pdf a table drawn without ruled cells is missed.  Both sides
+      leave them out.
+    Returns (figures, grid labels, skipped labels seen), the last filled by eqnums."""
+    import fitz
+    src = open(path("ex/src.txt"), encoding="utf-8").read() if os.path.exists(path("ex/src.txt")) else ""
+    rects = json.load(open(path("ex/rects.json"), encoding="utf-8")) if os.path.exists(path("ex/rects.json")) else {}
+    nums = {}
+    if os.path.exists(path("ex/eqs.txt")):
+        for line in open(path("ex/eqs.txt"), encoding="utf-8"):
+            f = [x.strip() for x in line.split("|", 2)]
+            if len(f) == 3 and not line.lstrip().startswith("#"):
+                nums[f[0]] = f[1].strip("()")
+    figs, grid, display, in_grid = {}, set(), set(), False
+    for line in src.splitlines():
+        if line.startswith("@GRID"):
+            in_grid = True
+            continue
+        if line.startswith("@ENDGRID"):
+            in_grid = False
+            continue
+        if in_grid:
+            grid |= set(LABEL.findall(line.translate(HOMOGLYPHS)))
+            continue
+        m = re.match(r"@FIG (\S+)", line)
+        if m and m.group(1) in rects:
+            pno, *r = rects[m.group(1)]
+            figs.setdefault(int(pno), []).append(fitz.Rect(r))
+        m = re.match(r"@EQ (\S+)", line)
+        if m and nums.get(m.group(1)):
+            display.add(nums[m.group(1)].translate(HOMOGLYPHS))
+        m = re.match(r"@MATH(?:\[[^\]]*\])?\s+\(([^)]*)\)", line)
+        if m:
+            display.add(m.group(1).translate(HOMOGLYPHS))
+    return figs, grid - display, []
+
+
+def eqnums(pdf, first, looks=None, lane=False, skip=None, figures=False):
     """[(equation number, page)] of the numbers printed at the right edge of the text.
     Labels typed with look-alike letters are read as Latin; when `looks` is a list, it gets
     (label as printed, page) for each of them.  lane=True (src.pdf in a lane) reads only the
-    lane's part of the pages."""
+    lane's part of the pages.  skip = label_skips(): labels in @GRID cells are left out, and with
+    figures=True (the source) labels inside @FIG rectangles too; each one left out is added to
+    skip[2] as (label, page)."""
     import fitz
     out = []
     for i, p in enumerate(fitz.open(pdf)):
@@ -105,6 +153,10 @@ def eqnums(pdf, first, looks=None, lane=False):
                 tabs = [fitz.Rect(tb.bbox) for tb in p.find_tables().tables]
             # a "(400)" inside a table cell is cell content, not an equation number
             if any(r.contains(fitz.Rect(l["bbox"])) for r in tabs):
+                continue
+            if skip and (m.group(1) in skip[1] or (figures and any(
+                    r.contains(fitz.Rect(l["bbox"]).tl) for r in skip[0].get(i + 1, ())))):
+                skip[2].append((m.group(1), i + 1))
                 continue
             if t != raw and looks is not None:
                 looks.append((raw[raw.rindex("("):], i + 1))
@@ -167,8 +219,11 @@ def gate_equations(manual=True):
     if not (need("out.pdf") and need("ex/eqs.txt") and need("ex/src.txt")):
         return
     looks = []
-    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"]), looks, lane=True) if in_pages(p)]
-    b = [n for n, _ in eqnums(path("out.pdf"), 1)]
+    skip = label_skips()
+    a = [n for n, p in eqnums(path("src.pdf"), int(CFG["first_body_page"]), looks, lane=True, skip=skip,
+                              figures=True) if in_pages(p)]
+    skipped = sorted({f"{n} p{p}" for n, p in skip[2] if in_pages(p)})
+    b = [n for n, _ in eqnums(path("out.pdf"), 1, skip=skip)]
     accept = CFG.get("gate_accept", {}).get("equation numbers", {})
     for n in sorted(set(a + b) & set(accept)):
         check(f"equation number {n}", "ACCEPTED", accept[n])
@@ -184,6 +239,8 @@ def gate_equations(manual=True):
         detail += f"; missing {[x for x in a if x not in b]}"
         if PAGES is None:
             detail += f", extra {[x for x in b if x not in a]}"
+    if skipped:
+        detail += f"; not counted (source labels inside a @FIG picture or written in @GRID cells): {', '.join(skipped)}"
     check("equation numbers", "PASS" if ok else "FAIL", detail)
     looks = [(t, p) for t, p in looks if in_pages(p)]
     if looks:

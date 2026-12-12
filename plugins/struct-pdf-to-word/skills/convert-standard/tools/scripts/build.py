@@ -46,7 +46,8 @@ GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "
          "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
          "le": "≤", "ge": "≥", "leq": "≤", "geq": "≥", "times": "×", "cdot": "⋅", "infty": "∞", "pm": "±", "approx": "≈",
          "ell": "ℓ", "neq": "≠", "degree": "°", "to": "→"}
-UPRIGHT_WORDS = {"sin", "cos", "tg", "tan", "ln", "lg", "log", "max", "min", "Re", "exp", "khi", "lim", "const"}
+UPRIGHT_WORDS = {"sin", "cos", "tg", "tan", "ln", "lg", "log", "max", "min", "Re", "exp", "khi", "lim", "const",
+                 "arcsin", "arccos", "arctan", "arctg", "arccot", "arccotg", "cot", "cotg", "ctg", "sinh", "cosh", "tanh"}
 
 # ------------------------------------------------------------------ equations
 
@@ -104,7 +105,13 @@ def fix_mathml(xml):
     return root
 
 
+TEXT_CMD = re.compile(r"\\text\{([^{}]*)\}")
+
+
 def latex_to_omml(tex):
+    # \text{..} is set as \mathrm{..}; latex2mathml drops the spaces inside \mathrm, so a space
+    # of \text (a real space in LaTeX) becomes "\ " ("\text{trong đó}" kept "trongđó" before)
+    tex = TEXT_CMD.sub(lambda m: "\\mathrm{" + re.sub(r" +", r"\\ ", m.group(1)) + "}", tex)
     tex = tex.replace("\\text{", "\\mathrm{")
     mml = l2m.convert(tex)
     root = fix_mathml(mml)
@@ -249,12 +256,18 @@ def normalize(t):
     return t
 
 
+PULL = r"[^\sÀ-ÖØ-öø-ɏḀ-ỿ]"   # a character a script may pull into math: no space, no accented Latin letter
+
+
 def spacing_rules(t):
     t = fix_subs(t)
     t = GLUE_RE.sub(lambda m: GLUE_SPLIT[m.group(1)], t)
     t = re.sub(r"(?<=[A-Za-zÀ-ỹđ])\*\*\(", "** (", t)
-    t = re.sub(r"\*\*([^*$]*?)(\S)\*\*\s*\$\{\}([_^]\{[^}]*\})\$", r"**\1**$\2\3$", t)
-    t = re.sub(r"(\S)\$\{\}([_^]\{[^}]*\})\$", r"$\1\2$", t)
+    # a script the extraction wrote after a letter ("x${}_{y}$") takes the letter into the math;
+    # not an accented Latin letter, which ends a word ("thử${}^{1)}$" stays "thử" + superscript:
+    # pulling the "ử" into the math printed "th ử")
+    t = re.sub(r"\*\*([^*$]*?)(%s)\*\*\s*\$\{\}([_^]\{[^}]*\})\$" % PULL, r"**\1**$\2\3$", t)
+    t = re.sub(r"(%s)\$\{\}([_^]\{[^}]*\})\$" % PULL, r"$\1\2$", t)
     t = t.replace("**  **", " ").replace("****", "")
     # punctuation / relational operators stuck at the end of a math segment
     t = re.sub(r"\$([^$]+?)\s*([.,;:])\$", r"$\1$\2", t)
@@ -274,21 +287,51 @@ def spacing_rules(t):
 
 UPRIGHT_CMD = re.compile(r"\\(?:mathrm|text|textrm|operatorname|mathup)\s*\{([^{}]*)\}")
 RELATION = re.compile(r"(?<=\S)[ ]*([=<>≤≥≈≠])[ ]*(?=\S)")
+# a binary + − ± ∓ between two operands ("1,2−0,5β" -> "1,2 − 0,5β"); a sign at the start, after
+# "(", a relation, a comma or another operator is unary and stays glued ("= −1", "(−2")
+BINARY = re.compile(r"(?<=[\w)\]′″°%.\x03])[ ]*([+−±∓])[ ]*(?=[\w(\[√∑\x03])")
 UP0, UP1 = "\x01", "\x02"      # marks text that \mathrm{...} or \text{...} sets upright
+EDGE = "\x03"                  # stands for a sub/superscript next to a baseline segment
+SPACE_CMD = {"\\ ": " ", "\\,": "\u2009", "\\;": " ", "\\:": " ", "\\!": ""}
+
+
+def space_baseline(text, before, after, upright=False):
+    """Spaces of a baseline segment of simple math, as Word's equation editor sets them: one
+    space on each side of a relation sign and of a binary + − ± ∓, and "-" set as a minus sign
+    "−" (as in display equations).  Upright text (\\mathrm, \\text) is left as written.
+    before/after: a sub- or superscript touches the segment on that side ("m_{ef}≤20": the
+    "≤" has an operand before it).  upright: the segment starts inside upright text."""
+    t = (EDGE if before else "") + (UP0 if upright else "") + text + (EDGE if after else "")
+    parts = re.split("(" + UP0 + "[^" + UP1 + "]*(?:" + UP1 + "|$))", t)
+    for k in range(0, len(parts), 2):     # outside upright text
+        x = parts[k].replace("-", "−")
+        lead = EDGE if k > 0 and not x.startswith(EDGE) else ""
+        tail = EDGE if k + 1 < len(parts) and not x.endswith(EDGE) else ""
+        x = lead + x + tail
+        x = RELATION.sub(r" \1 ", x)
+        x = BINARY.sub(r" \1 ", x)
+        parts[k] = x[len(lead):len(x) - len(tail)]
+    out = "".join(parts).replace(EDGE, "")
+    return out[1:] if upright else out
 
 
 def tokenize_math(s):
     """Simple math -> list of (text, italic, vert). vert in {None,'sub','sup'}.
-    \\mathrm{..} and \\text{..} are upright; on the baseline a relation sign gets one space on each
-    side, as Word's equation editor sets it ("$a=b$" -> "a = b")."""
+    \\mathrm{..} and \\text{..} are upright; on the baseline a relation sign and a binary + − ± ∓
+    get one space on each side, as Word's equation editor sets them ("$a=b$" -> "a = b",
+    "$m_{ef}≤20$" -> "mef ≤ 20"), and "-" is a minus sign (space_baseline)."""
     out = []
     s = UPRIGHT_CMD.sub(lambda m: UP0 + m.group(1) + UP1, s)
+    for cmd, sp in SPACE_CMD.items():
+        s = s.replace(cmd, sp)
     upright = False
 
-    def emit(text, vert):
+    def emit(text, vert, after=False):
         nonlocal upright
         if vert is None:
-            text = RELATION.sub(r" \1 ", text)
+            text = space_baseline(text, bool(out), after, upright)
+        elif not upright and UP0 not in text:
+            text = text.replace("-", "−")   # 10^{-6}: a minus sign, as in display equations
         # split into words / chars; latin+greek letters italic, digits & punctuation upright
         for m in re.finditer(r"[A-Za-z]+|[α-ωΑ-Ωϕϑℓ]|.", text):
             w = m.group(0)
@@ -316,7 +359,7 @@ def tokenize_math(s):
         c = s[i]
         if c in "_^":
             if buf:
-                emit(expand(buf), None); buf = ""
+                emit(expand(buf), None, after=True); buf = ""
             vert = "sub" if c == "_" else "sup"
             if i + 1 < len(s) and s[i + 1] == "{":
                 depth, j = 0, i + 1
@@ -342,6 +385,33 @@ def tokenize_math(s):
 
 
 COMPLEX = re.compile(r"\\(frac|sqrt|sum|left|bar|overline|int|dfrac|tfrac)")
+CELL_MATH = re.compile(r"\$([^$]+)\$\s*([.,;:]?)")
+CELL_DISPLAY = re.compile(r"\\(frac|dfrac|tfrac|sqrt|sum|int)")   # what a display equation sets larger
+
+
+def add_cell_math(par, text, size):
+    """A table cell paragraph that holds only one complex $math$ (a fraction, a root, a sum…),
+    with at most a closing ".,;:", is set as a display equation (m:oMathPara) with the
+    paragraph's alignment: Word sets a fraction full size only in a display equation, so inline
+    math in a cell stayed script size, even as \\dfrac.  The closing mark goes into the equation
+    as upright text.  Returns False (nothing written) for any other text."""
+    m = CELL_MATH.fullmatch(normalize(text).strip())
+    if not m or not CELL_DISPLAY.search(m.group(1)):
+        return False
+    tex = m.group(1) + ("\\mathrm{%s}" % m.group(2) if m.group(2) else "")
+    Mn = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+    om = omml_elem(tex)
+    set_math_font(om, size)
+    para = etree.Element("{%s}oMathPara" % Mn)
+    ppr = etree.SubElement(para, "{%s}oMathParaPr" % Mn)
+    jc = etree.SubElement(ppr, "{%s}jc" % Mn)
+    jc.set("{%s}val" % Mn, {WD_ALIGN_PARAGRAPH.LEFT: "left", WD_ALIGN_PARAGRAPH.RIGHT: "right"}.get(
+        par.alignment, "center"))
+    o = etree.SubElement(para, "{%s}oMath" % Mn)
+    for ch in list(om):
+        o.append(ch)
+    par._p.append(etree.fromstring(etree.tostring(para)))
+    return True
 
 
 def add_runs(par, text, size=None, bold=False, italic=False):
@@ -689,11 +759,23 @@ def detect_header(t):
     return hdr
 
 
+NUMROW = re.compile(r"\(?\d+\)?")
+
+
 def collapse_header(t, hdr):
     """Rows of a header that were only split by PDF line positions become one row,
-    each column's lines joined into one centred paragraph."""
+    each column's lines joined into one centred paragraph.  A last header row of column numbers
+    ("1 | 2 | … | 7", bold like the header) stays a row of its own under the joined rows."""
     if hdr <= 1:
         return t, hdr
+    last = [c for c in t["cells"] if c["r0"] == hdr - 1]
+    texts = lambda c: [p["t"].strip() for p in c["paras"] if p["t"].strip()]
+    if len(last) >= 2 and all(c["r1"] == hdr and texts(c) and all(NUMROW.fullmatch(x) for x in texts(c))
+                              for c in last):
+        if hdr == 2:
+            return t, hdr
+        t2, _ = collapse_header(t, hdr - 1)
+        return dict(t2, header=2), 2
     hcells = [c for c in t["cells"] if c["r0"] < hdr]
     if any(c["c1"] - c["c0"] > 1 and not (c["r0"] == 0 and c["r1"] == hdr) for c in hcells):
         return t, hdr
@@ -957,7 +1039,8 @@ def build_table(doc, t):
                 txt = re.sub(r"^\s*[-–−]\s*", "−", txt.strip())
                 txt = re.sub(r"^\+\s*", "+", txt)
             note = txt.startswith("CHÚ THÍCH")
-            add_runs(par, txt, size=NOTE_PT if note else TABLE_PT)
+            if not add_cell_math(par, txt, NOTE_PT if note else TABLE_PT):
+                add_runs(par, txt, size=NOTE_PT if note else TABLE_PT)
         if first:
             cell.paragraphs[0].style = doc.styles["Table Text"]
     # unify borders of unmerged cells left untouched
@@ -1091,7 +1174,8 @@ def build_grid(doc, widths, rows, hdr):
                 lead = len(part) - len(part.lstrip(" "))
                 if lead:
                     par.paragraph_format.left_indent = Cm(0.5)
-                add_runs(par, part.strip(), size=TABLE_PT, bold=(r < hdr and False))
+                if not add_cell_math(par, part.strip(), TABLE_PT):
+                    add_runs(par, part.strip(), size=TABLE_PT, bold=(r < hdr and False))
     for row in tbl.rows:
         for cell in row.cells:
             set_cell_border(cell, top=True, bottom=True, left=True, right=True)
@@ -1130,17 +1214,23 @@ def landscape_block(ch, names, cap_style, note_style, fig_style):
     """(first, last) body indices of a landscape group: from the caption of names[0] to the
     caption of names[-1], then that table with what belongs to it: a right-aligned unit line,
     continuation captions ("(tiếp theo)", "(kết thúc)") and their tables, spacer paragraphs and
-    notes.  It stops at body text, a figure, an equation or another caption."""
+    notes.  It stops at body text, a figure, an equation or another caption.
+    In a lane (scripts/lanes.py), a group with a caption the lane does not hold is another
+    lane's: None (skipped) instead of an error."""
     M_OMATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}oMath"
     starts = lambda t, n: re.match(re.escape(n) + r"(?![\w.])", t.strip()) is not None
     caps = [(i, el_text(e)) for i, e in enumerate(ch) if e.tag == qn("w:p") and el_style(e) == cap_style]
     first = next((i for i, t in caps if starts(t, names[0])), None)
     if first is None:
+        if stdcfg.lane():
+            return None
         sys.exit(f"build.py: landscape_tables: no caption starts with {names[0]!r}")
     pos = first
     for n in names[1:]:
         pos = next((i for i, t in caps if i > pos and starts(t, n)), None)
         if pos is None:
+            if stdcfg.lane():
+                return None
             sys.exit(f"build.py: landscape_tables: no caption starts with {n!r} after {names[0]!r}")
     last, table_seen = pos, False
     for i in range(pos + 1, len(ch)):
@@ -1207,7 +1297,14 @@ def apply_landscape(doc):
     final = body.find(qn("w:sectPr"))
     ch = list(body)
     sid = lambda name: doc.styles[name].style_id
-    blocks = sorted(landscape_block(ch, g, sid("Caption TCVN"), sid("Note"), sid("Figure")) for g in groups)
+    found = [(landscape_block(ch, g, sid("Caption TCVN"), sid("Note"), sid("Figure")), g) for g in groups]
+    other = [g for b, g in found if b is None]   # in a lane: groups of the other lanes
+    groups = [g for b, g in found if b is not None]
+    if other:
+        print("landscape: not in this lane:", ", ".join("+".join(g) for g in other))
+    blocks = sorted(b for b, g in found if b is not None)
+    if not blocks:
+        return
     for (a0, a1), (b0, b1) in zip(blocks, blocks[1:]):
         if b0 <= a1:
             sys.exit("build.py: landscape_tables: two groups overlap; list consecutive tables in one group")

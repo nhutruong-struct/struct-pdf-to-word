@@ -11,7 +11,12 @@ line by line, without `%%` comments, with `$...$` read as math.  Reports, groupe
   with a Greek omicron).  Greek letters standing alone, with digits or in math are fine;
 - [control] control or format characters (soft hyphen, zero-width space, BOM, bidi marks),
   surrogates, unassigned code points and U+FFFD;
-- [private-use] private-use characters (Symbol-font code points such as U+F03D).
+- [private-use] private-use characters (Symbol-font code points such as U+F03D);
+- [math-split] (.docx only) a word cut in two: the text before a "Math Text" run (simple $math$
+  set as text by build.py) ends with a letter, or a letter and one space, and the run starts with
+  an accented Latin letter, as when the build pulled the last letter of "thử" into the math of a
+  superscript ("th ử¹⁾").  The token is the word without the space.  Keep the word whole in
+  the text and the script alone in its math: `thử$^{1)}$`.
 Each line starts with the token as a Python literal, then the kinds, the characters, the count,
 the source pages where src.pdf has the same token, and the context of the first occurrence.
 gate_accept "charset" takes the token, for an item checked by eye.  Last line: "suspects: n (m occurrences)".
@@ -77,12 +82,22 @@ def kinds_of(tok, in_math):
     return kinds, list(dict.fromkeys(chars))
 
 
+SPLITS = []   # (word, paragraph text) of the [math-split] words found by read_docx
+
+
+def accented(c):
+    """A Latin letter outside ASCII (Vietnamese ă, ơ, ử, đ…)."""
+    return ord(c) > 127 and script(c) == "LATIN" and c.isalpha()
+
+
 def read_docx(path):
-    """[(paragraph text, [(segment text, in_math)], line, page)]: a token never crosses a segment."""
+    """[(paragraph text, [(segment text, in_math)], line, page)]: a token never crosses a segment.
+    Words cut by a "Math Text" run go to SPLITS."""
     x = etree.fromstring(zipfile.ZipFile(path).read("word/document.xml"))
     paras = []
     for par in x.iter(W + "p"):
         segs = []
+        cuts = []
 
         def add(t, in_math, alone=False):
             t = nfc(t)
@@ -104,6 +119,11 @@ def read_docx(path):
                     m = in_math or (st is not None and st.get(W + "val") == "MathText")
                     text = "".join(t.text or "" if t.tag == W + "t" else " "
                                    for t in ch.iter(W + "t", W + "tab", W + "br", W + "cr"))
+                    tx = nfc(text)
+                    if (m and not in_math and tx and accented(tx[0]) and segs and not segs[-1][1]
+                            and re.search(r"\w ?$", segs[-1][0])):
+                        head = re.search(r"\w*(?= ?$)", segs[-1][0]).group(0)
+                        cuts.append(head + re.match(r"\w*", tx).group(0))
                     add(text, m, alone=script_run)   # a subscript or superscript is a token of its own
                 elif ch.tag == M + "oMath":
                     walk(ch, True)
@@ -111,7 +131,9 @@ def read_docx(path):
                     walk(ch, in_math)
 
         walk(par, False)
-        paras.append(("".join(s[0] for s in segs), [(s[0], s[1]) for s in segs], None, None))
+        whole = "".join(s[0] for s in segs)
+        SPLITS.extend((w, whole) for w in cuts)
+        paras.append((whole, [(s[0], s[1]) for s in segs], None, None))
     return paras
 
 
@@ -176,6 +198,15 @@ for text, segs, line, page in paras:
             if page and page not in g["pages"]:
                 g["pages"].append(page)
         pos += len(seg)
+for tok, text in SPLITS:
+    g = groups.get(tok)
+    if g is None:
+        i = max(text.find(tok[:1]), 0)
+        g = groups[tok] = {"kinds": [], "chars": [], "count": 0, "lines": [], "pages": [],
+                           "ctx": text[max(0, i - 40):i + len(tok) + 40]}
+    if "math-split" not in g["kinds"]:
+        g["kinds"].append("math-split")
+    g["count"] += 1
 src = source_pages() if groups else {}
 for tok, g in groups.items():
     chars = ", ".join(f"U+{ord(c):04X}" + ("" if odd(c) else f" {c}") for c in g["chars"])

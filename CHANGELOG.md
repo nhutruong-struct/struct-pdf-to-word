@@ -6,6 +6,38 @@ Each release has an optional one-line summary, then its changes under **Added** 
 
 ## Unreleased
 
+## 2.10.0 – 2026-12-12
+
+Lessons from TCVN 5575:2024 (248 pages, 4 lanes, plugin 2.9.0, the first full run on Windows).
+
+### Added
+
+- `qa/charset.py` reports a word cut by a "Math Text" run (`[math-split]`, gates 1 and 5): the text before the run ends with a letter and the run starts with an accented letter ("th ử¹⁾"), a defect only the review had found.
+- `qa/wraps.py` also reports a line without closing punctuation followed by one that starts with "Bảng", "Hình" or "Phụ lục" and a number (a sentence broken before a reference).
+- `scripts/zoom.py` takes `<page>:<page2>` (and `--rect2`) to crop different pages of the two PDFs, as in a lane, where `out.pdf` starts at the lane's first page.
+- `qa/eqsheet.py` reads every `qa/out/eq-rects*.json` itself (extra source rectangles, such as a band split into a `_b` key); `--rects` still adds others.
+
+### Changed
+
+- `build.py`, simple inline math: a binary `+ − ± ∓` between two operands gets a space on each side as in Word's equation editor ("1,2 − 0,5β + 0,3β²", was "1,2-0,5β+0,3β²"), and `-` is set as a minus sign "−", as display equations already did. Rebuild and re-check `@GRID` tables after updating: cells may wrap differently.
+- `build.py`: a table cell (or `//` part) that holds only one `$…$` with a fraction, root or sum, and at most a closing `.,;:`, is set as a display equation (`m:oMathPara`), so its fractions are full size instead of script size.
+- `lanes.py split` copies the other files of `ex/` (`draft.md`, `prose_bands.txt` and other phase notes) into each lane; `join` copies the lanes' `qa/out/eq-rects*.json` to the work folder, so the equation sheets of the whole document still find them after `clear`.
+- `qa/gate.py` 2/3/5: equation labels inside a `@FIG` picture (source side) and labels written in `@GRID` cells (both sides) are not counted and are listed as "not counted", so a table of formulas no longer fails gate 2 before phase 3 types it and gate 3 after.
+- `qa/spacing.py` no longer reports a join where both characters are math ("fth" for `$f_{t}h$`), or a word followed by a superscript or subscript alone (a footnote mark).
+- `AGENTS.md`: commits and pull requests are made as nhutruong-struct (repo-local `user.name`/`user.email`) with no `Co-Authored-By` trailer and no "Generated with Claude Code" line.
+- Docs: helper scripts of a lane go in the lane's `qa/scratch/` (WORKFLOW section 3, Coordinator brief); phase 2 names the `qa/out/eq-rects-*.json` files and `_b` keys; phase 3 `{img}` picture cells and re-checking grids after a math-spacing change; phase 6 looks at paragraph layout on every crop; the Coordinator asks for the Word PDF's name when the library is the source PDF's own folder; Windows notes on long builds and `sed -i` line ends; `reference/lessons.md` has the lessons of TCVN 5575:2024 and the tool defects still open, also in `ROADMAP.md`.
+
+### Fixed
+
+- `build.py`: a relation sign right after a subscript or superscript got no spaces (`$m_{ef}≤20$` printed "mef≤20"; 64 places were typed with explicit spaces on TCVN 5575:2024).
+- `build.py`: `\text{…}` lost its spaces in display equations ("trongđó"); `\arcsin`, `\arccos`, `\arctg`, `\cotg` and similar were italic in simple inline math; `\,` and `\ ` printed as written there.
+- `build.py`: a superscript or subscript written after an accented letter (`thử${}^{1)}$`) no longer takes that letter into the math ("th ử¹⁾").
+- `build.py`: a bold row of column numbers under a table header is no longer merged into the header cells.
+- `build.py` in a lane: a `landscape_tables` group whose caption is in another lane is skipped with a note instead of stopping the build.
+- `qa/eqsheet.py --pages` placed an equation key with no rectangle (a lane's split `_b` key) on every part's sheets; it now uses the page in the key's name.
+- `qa/reviewsheet.py`: in a lane, the first output pages were guessed over the whole document, so crops landed on wrong pages; a tie between starts up to 2 tokens apart could pick one that missed the place. Both fixed.
+- `qa/usage.py` on Windows found no transcript when the sessions ran from another folder: the work folder path is now matched as transcripts write it (JSON-escaped backslashes with UTF-8 letters, forward slashes, NFC/NFD).
+
 ## 2.9.0 – 2026-12-11
 
 Windows support: the plugin now runs on Windows 10/11 with Microsoft Word.

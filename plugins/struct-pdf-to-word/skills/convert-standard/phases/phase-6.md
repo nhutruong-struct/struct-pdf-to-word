@@ -15,7 +15,8 @@ The script filters noise itself; what is left is a list of `REVIEW p<page> … |
 venv/bin/python qa/reviewsheet.py out.pdf [--pages A-B]
 ```
 
-writes `qa/rv00.png`, `qa/rv01.png`, …: 8 `REVIEW` places per image, the source crop on the left and the output crop on the right, each labelled with its id and pages. Open each sheet once and conclude its 8 lines. Only when a crop does not settle a line (a place not found, text cut at the crop edge), crop that region with `scripts/zoom.py`; open a whole page only for that line.
+writes `qa/rv00.png`, `qa/rv01.png`, …: 8 `REVIEW` places per image, the source crop on the left and the output crop on the right, each labelled with its id and pages. Open each sheet once and conclude its 8 lines. Only when a crop does not settle a line (a place not found, text cut at the crop edge), crop that region with `scripts/zoom.py` (`<source page>:<out.pdf page>` when the pages differ, as they always do in a lane: `zoom.py src.pdf out.pdf qa/z.png 130:7 50 400 550 470`), or give `reviewsheet.py` a line `p<page> | <source text>`, which finds the place in both PDFs; open a whole page only for that line.
+On each crop also look at the paragraph layout: `textdiff.py` and `wraps.py` do not see a paragraph broken in two, or two paragraphs run together ("trong đó:" glued to the first item of its list), so such a line looks like noise.
 
 **`qa/review_conclusions.tsv`**: one row per `REVIEW` line, tab-separated: id, source page, verdict, reason. A first line `id	page	verdict	note` is allowed; lines starting with `#` are ignored.
 

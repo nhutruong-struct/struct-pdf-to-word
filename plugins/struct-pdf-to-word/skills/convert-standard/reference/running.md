@@ -69,7 +69,7 @@ Token use of a run (or of any Claude Code folder) can be measured at any time:
 venv/bin/python qa/usage.py [--since 2026-12-07] [--tools]
 ```
 
-It reads the transcripts Claude Code keeps for the work folder (`~/.claude/projects/<work folder path with every other character as "-">`, the Coordinator's agents under `<session>/subagents/`); when there is no such folder (a Coordinator started from the desktop app or another folder), it reads the sessions whose transcript names the work folder. Folders or `.jsonl` files given on the command line are read instead. It prints one row per session or agent: model, turns, context at the start and at the peak, input (cache reads), output, images; `--handoff` writes the table into `HANDOFF.md` → `## Usage`.
+It reads the transcripts Claude Code keeps for the work folder (`~/.claude/projects/<work folder path with every other character as "-">`, the Coordinator's agents under `<session>/subagents/`); when there is no such folder (a Coordinator started from the desktop app or another folder, such as the source PDF's folder), it reads the sessions whose transcript names the work folder, in any spelling a transcript uses (on Windows JSON-escaped backslashes and Vietnamese letters as UTF-8, or forward slashes). Folders or `.jsonl` files given on the command line are read instead. It prints one row per session or agent: model, turns, context at the start and at the peak, input (cache reads), output, images; `--handoff` writes the table into `HANDOFF.md` → `## Usage`.
 
 For a run without stops, use a permission mode that does not ask before every edit or command (auto mode, or accept edits), and keep the computer awake. On macOS Word may ask once for access to a folder it has not saved into before.
 
